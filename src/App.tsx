@@ -1,0 +1,212 @@
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BookMarked, Mail, Settings, Sun } from 'lucide-react';
+import { NotFoundView } from './components/NotFoundView';
+import { OfflineBanner } from './components/OfflineBanner';
+import { TabSkeleton } from './components/SkeletonView';
+import { SplashScreen } from './components/SplashScreen';
+import { TodayView } from './components/TodayView';
+import { HirayaProvider, useHiraya } from './lib/store';
+import { AppTab } from './types';
+
+const LettersView = lazy(() =>
+  import('./components/LettersView').then((m) => ({ default: m.LettersView }))
+);
+const KeepsakeView = lazy(() =>
+  import('./components/KeepsakeView').then((m) => ({ default: m.KeepsakeView }))
+);
+const SettingsView = lazy(() =>
+  import('./components/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const AuthModal = lazy(() =>
+  import('./components/AuthModal').then((m) => ({ default: m.AuthModal }))
+);
+
+function resolveRoute(pathname: string): { tab: AppTab | null; isNotFound: boolean } {
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  if (clean === '/' || clean === '/index.html' || clean === '/today') {
+    return { tab: 'today', isNotFound: false };
+  }
+  if (clean === '/letters') return { tab: 'letters', isNotFound: false };
+  if (clean === '/keepsake') return { tab: 'keepsake', isNotFound: false };
+  if (clean === '/settings') return { tab: 'settings', isNotFound: false };
+  return { tab: null, isNotFound: true };
+}
+
+function HirayaShell() {
+  const { readyLetters } = useHiraya();
+  const [pathname, setPathname] = useState<string>(() =>
+    typeof window !== 'undefined' ? window.location.pathname : '/'
+  );
+  const initialRoute = resolveRoute(pathname);
+  const [tab, setTab] = useState<AppTab>(initialRoute.tab ?? 'today');
+  const [isNotFound, setIsNotFound] = useState<boolean>(initialRoute.isNotFound);
+  const [authOpen, setAuthOpen] = useState(false);
+  const scrollPaneRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onPopState = () => {
+      const nextPath = window.location.pathname;
+      setPathname(nextPath);
+      const resolved = resolveRoute(nextPath);
+      if (resolved.isNotFound) {
+        setIsNotFound(true);
+      } else {
+        setIsNotFound(false);
+        if (resolved.tab) setTab(resolved.tab);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    if (scrollPaneRef.current) {
+      scrollPaneRef.current.scrollTop = 0;
+    }
+  }, [tab, isNotFound]);
+
+  const navigateTab = (nextTab: AppTab) => {
+    setIsNotFound(false);
+    setTab(nextTab);
+    const targetPath = nextTab === 'today' ? '/' : `/${nextTab}`;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({}, '', targetPath);
+      setPathname(targetPath);
+    }
+  };
+
+  const navItems: {
+    id: AppTab;
+    label: string;
+    icon: typeof Sun;
+    badge?: number;
+  }[] = [
+    { id: 'today', label: 'Today', icon: Sun },
+    { id: 'letters', label: 'Letters', icon: Mail, badge: readyLetters.length },
+    { id: 'keepsake', label: 'Keepsake', icon: BookMarked },
+    { id: 'settings', label: 'Settings', icon: Settings },
+  ];
+
+  return (
+    <div className="relative flex min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744] sm:py-4">
+      <SplashScreen />
+
+      {/* Desktop atmospheric sky clouds & sunlit glow */}
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div
+          className="absolute -left-28 -top-24 h-[420px] w-[420px] rounded-full blur-3xl"
+          style={{ background: 'radial-gradient(circle, rgba(255, 255, 255, 0.72), transparent 70%)' }}
+        />
+        <div
+          className="absolute -right-24 top-1/4 h-[380px] w-[380px] rounded-full blur-3xl"
+          style={{ background: 'radial-gradient(circle, rgba(96, 175, 247, 0.35), transparent 70%)' }}
+        />
+        <div
+          className="absolute -bottom-24 left-1/2 h-[420px] w-[520px] -translate-x-1/2 rounded-full blur-3xl"
+          style={{ background: 'radial-gradient(circle, rgba(255, 232, 179, 0.45), transparent 70%)' }}
+        />
+      </div>
+
+      {/* App Shell (edge-to-edge on mobile, floating frosted phone frame on desktop) */}
+      <div className="relative z-10 flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:h-[calc(100dvh-2rem)] sm:max-h-[860px] sm:rounded-[36px] sm:border sm:border-white/85 sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)]">
+        {/* Inner sky orbs refracted through glass cards */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            className="absolute -left-20 -top-16 h-64 w-64 rounded-full blur-3xl"
+            style={{ background: 'radial-gradient(circle, rgba(255, 255, 255, 0.78), transparent 70%)' }}
+          />
+          <div
+            className="absolute -right-20 top-1/3 h-64 w-64 rounded-full blur-3xl"
+            style={{ background: 'radial-gradient(circle, rgba(108, 184, 250, 0.42), transparent 70%)' }}
+          />
+          <div
+            className="absolute -bottom-16 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full blur-3xl"
+            style={{ background: 'radial-gradient(circle, rgba(255, 224, 158, 0.48), transparent 70%)' }}
+          />
+        </div>
+
+        <div className="relative z-20 shrink-0">
+          <OfflineBanner />
+        </div>
+
+        {/* Main scrollable content area with smooth tab enter transition */}
+        <div ref={scrollPaneRef} className="scroll-pane relative z-10 flex-1">
+          {isNotFound ? (
+            <NotFoundView pathname={pathname} onGoHome={() => navigateTab('today')} />
+          ) : (
+            <div key={tab} className="tab-view-enter min-h-full">
+              {tab === 'today' && (
+                <TodayView
+                  onOpenAuth={() => setAuthOpen(true)}
+                  onGoToLetters={() => navigateTab('letters')}
+                />
+              )}
+              <Suspense fallback={<TabSkeleton />}>
+                {tab === 'letters' && <LettersView />}
+                {tab === 'keepsake' && <KeepsakeView />}
+                {tab === 'settings' && (
+                  <SettingsView
+                    onOpenAuth={() => setAuthOpen(true)}
+                    onGoToToday={() => navigateTab('today')}
+                    onGoToLetters={() => navigateTab('letters')}
+                  />
+                )}
+              </Suspense>
+            </div>
+          )}
+        </div>
+
+        {/* Frosted sky-blue glass bottom tab bar with neumorphic active pill */}
+        <nav
+          aria-label="Primary navigation"
+          className="glass-nav pb-safe relative z-10 shrink-0"
+        >
+          <div className="grid grid-cols-4 gap-1.5 px-3 pt-2">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = !isNotFound && tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => navigateTab(item.id)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-xs font-semibold ${
+                    active
+                      ? 'neu-btn-active text-[#14509e]'
+                      : 'pressable text-[#577593]'
+                  }`}
+                >
+                  <div className="relative">
+                    <Icon className="h-5 w-5" />
+                    {item.badge !== undefined && item.badge > 0 && (
+                      <span
+                        aria-label={`${item.badge} ready`}
+                        className="absolute -right-1.5 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e0526f] px-1 text-[10px] font-bold text-white shadow-sm"
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <Suspense fallback={null}>
+          {authOpen && <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />}
+        </Suspense>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <HirayaProvider>
+      <HirayaShell />
+    </HirayaProvider>
+  );
+}

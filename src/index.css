@@ -1,0 +1,605 @@
+@import "tailwindcss";
+
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-serif: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Morning Sky-Blue palette */
+  --sky-top: #b8dffb;
+  --sky-mid: #d9eeff;
+  --sky-low: #f4f9ff;
+  --ink-primary: #0f2744;
+  --ink-secondary: #476582;
+
+  /* Soft sky-blue neumorphism shadows */
+  --neu-dark: rgba(98, 146, 194, 0.34);
+  --neu-light: rgba(255, 255, 255, 0.92);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+  background-color: var(--sky-mid);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%);
+  color: var(--ink-primary);
+  overscroll-behavior: none;
+}
+
+/* Prevent iOS Safari zoom on input focus */
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
+/* Native touch ergonomics for controls */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Allow text selection inside quote & letter reading surfaces */
+.selectable-text {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.font-serif-quote {
+  font-family: var(--font-serif);
+}
+
+/* Safe-area spacing utilities */
+.pt-safe {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
+
+.pb-safe {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+.pb-sheet-safe {
+  padding-bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Scroll containment for inner panes */
+.scroll-pane {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* =========================================================
+   SKY-BLUE GLASSMORPHISM SURFACES
+   ========================================================= */
+
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 18px 40px -18px rgba(15, 68, 122, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-panel-gold {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 251, 232, 0.82) 0%,
+    rgba(254, 240, 195, 0.5) 100%
+  );
+  backdrop-filter: blur(22px) saturate(185%);
+  -webkit-backdrop-filter: blur(22px) saturate(185%);
+  border: 1px solid rgba(245, 184, 65, 0.55);
+  box-shadow:
+    0 18px 42px -16px rgba(217, 140, 26, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-panel-rose {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 243, 246, 0.82) 0%,
+    rgba(254, 226, 233, 0.5) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(244, 134, 156, 0.48);
+  box-shadow:
+    0 18px 40px -18px rgba(190, 56, 86, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-modal {
+  background: linear-gradient(
+    155deg,
+    rgba(246, 251, 255, 0.9) 0%,
+    rgba(227, 241, 254, 0.92) 100%
+  );
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 28px 64px -18px rgba(14, 58, 108, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.glass-nav {
+  background: linear-gradient(
+    180deg,
+    rgba(240, 248, 255, 0.78) 0%,
+    rgba(224, 240, 254, 0.9) 100%
+  );
+  backdrop-filter: blur(24px) saturate(185%);
+  -webkit-backdrop-filter: blur(24px) saturate(185%);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  box-shadow:
+    0 -12px 30px -14px rgba(18, 72, 130, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-input {
+  background: rgba(226, 241, 253, 0.62);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow:
+    inset 3px 3px 7px rgba(112, 156, 200, 0.28),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.82);
+}
+
+/* =========================================================
+   SOFT SKY-BLUE NEUMORPHISM BUTTONS & WELLS
+   ========================================================= */
+
+.neu-well {
+  background: linear-gradient(145deg, #cde3f7, #e5f2fd);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 4px 4px 8px rgba(110, 154, 196, 0.36),
+    inset -4px -4px 8px rgba(255, 255, 255, 0.9);
+}
+
+.neu-btn {
+  background: linear-gradient(145deg, #f3f9ff, #d4e8fa);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #133457;
+  box-shadow:
+    5px 5px 12px var(--neu-dark),
+    -4px -4px 10px var(--neu-light),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out), opacity 130ms var(--ease-out);
+}
+.neu-btn:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow:
+    inset 4px 4px 8px rgba(102, 148, 194, 0.38),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.92);
+}
+
+.neu-btn-active {
+  background: linear-gradient(145deg, #cfe5f9, #eaf5ff);
+  border: 1px solid rgba(28, 102, 194, 0.28);
+  color: #14509e;
+  box-shadow:
+    inset 4px 4px 8px rgba(98, 146, 194, 0.38),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.94);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out);
+}
+.neu-btn-active:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.neu-btn-primary {
+  background: linear-gradient(145deg, #2b7de0, #1758b0);
+  border: 1px solid rgba(147, 197, 253, 0.55);
+  color: #ffffff;
+  box-shadow:
+    6px 6px 15px rgba(20, 74, 145, 0.36),
+    -4px -4px 10px rgba(255, 255, 255, 0.85),
+    inset 0 1px 1px rgba(191, 219, 254, 0.6);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out), opacity 130ms var(--ease-out);
+}
+.neu-btn-primary:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow:
+    inset 4px 4px 10px rgba(10, 40, 86, 0.45),
+    inset -3px -3px 8px rgba(96, 165, 250, 0.45);
+}
+
+.neu-btn-rose {
+  background: linear-gradient(145deg, #ec7088, #cf4a67);
+  border: 1px solid rgba(255, 228, 232, 0.6);
+  color: #ffffff;
+  box-shadow:
+    6px 6px 15px rgba(168, 46, 74, 0.28),
+    -4px -4px 10px rgba(255, 255, 255, 0.85),
+    inset 0 1px 1px rgba(255, 228, 232, 0.55);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out), opacity 130ms var(--ease-out);
+}
+.neu-btn-rose:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow:
+    inset 4px 4px 10px rgba(128, 26, 48, 0.4),
+    inset -3px -3px 8px rgba(253, 164, 175, 0.5);
+}
+
+.neu-btn-google {
+  background: linear-gradient(145deg, #ffffff, #e8f2fc);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  color: #133457;
+  box-shadow:
+    5px 5px 13px var(--neu-dark),
+    -4px -4px 10px rgba(255, 255, 255, 0.96),
+    inset 0 1px 1px rgba(255, 255, 255, 1);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out), opacity 130ms var(--ease-out);
+}
+.neu-btn-google:active:not(:disabled) {
+  transform: scale(0.98);
+  box-shadow:
+    inset 4px 4px 8px rgba(110, 154, 196, 0.34),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.95);
+}
+
+.neu-icon-btn {
+  background: linear-gradient(145deg, #f3f9ff, #d5e9fa);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  color: #1a4775;
+  box-shadow:
+    4px 4px 10px rgba(98, 146, 194, 0.3),
+    -3px -3px 8px rgba(255, 255, 255, 0.92),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: transform 130ms var(--ease-out), box-shadow 130ms var(--ease-out);
+}
+.neu-icon-btn:active:not(:disabled) {
+  transform: scale(0.94);
+  box-shadow:
+    inset 3px 3px 7px rgba(102, 148, 194, 0.38),
+    inset -2px -2px 6px rgba(255, 255, 255, 0.92);
+}
+
+/* Tactile press fallback for non-neumorphic interactive elements */
+.pressable {
+  transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out);
+}
+.pressable:active {
+  transform: scale(0.97);
+}
+
+/* Gate hover affordances strictly to fine-pointer hover devices */
+@media (hover: hover) and (pointer: fine) {
+  .neu-btn:hover:not(:disabled),
+  .neu-icon-btn:hover:not(:disabled) {
+    filter: brightness(1.02);
+  }
+  .neu-btn-primary:hover:not(:disabled),
+  .neu-btn-rose:hover:not(:disabled),
+  .neu-btn-google:hover:not(:disabled) {
+    filter: brightness(1.04);
+  }
+}
+
+/* Word-by-word reveal for daily note */
+@keyframes wordRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.word-reveal {
+  display: inline-block;
+  opacity: 0;
+  animation: wordRise 520ms var(--ease-out) forwards;
+}
+
+@keyframes softFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.soft-enter {
+  animation: softFadeIn 320ms var(--ease-out) forwards;
+}
+
+@keyframes modalSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-enter {
+  animation: modalSlideUp 260ms var(--ease-drawer) forwards;
+}
+
+/* Smooth tab switch transition */
+@keyframes tabEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tab-view-enter {
+  animation: tabEnter 210ms var(--ease-out) forwards;
+}
+
+/* Living morning sky loop animations (Today screen only) */
+@keyframes cloudTraverse {
+  0% {
+    transform: translate3d(-190px, 0, 0);
+  }
+  100% {
+    transform: translate3d(480px, 0, 0);
+  }
+}
+
+@keyframes sunRaysSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes sunBreathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes birdGlide {
+  0% {
+    opacity: 0;
+    transform: translate3d(-60px, 14px, 0);
+  }
+  14% {
+    opacity: 0.52;
+  }
+  50% {
+    opacity: 0.48;
+    transform: translate3d(220px, -10px, 0);
+  }
+  86% {
+    opacity: 0.45;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(520px, 4px, 0);
+  }
+}
+
+@keyframes moteRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.8);
+  }
+  20% {
+    opacity: 0.92;
+  }
+  75% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(8px, -110px, 0) scale(1.15);
+  }
+}
+
+@keyframes rainFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, -40px, 0) rotate(11deg);
+  }
+  15% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-44px, 640px, 0) rotate(11deg);
+  }
+}
+
+@keyframes stormGlow {
+  0%,
+  82%,
+  100% {
+    opacity: 0;
+  }
+  84% {
+    opacity: 0.36;
+  }
+  87% {
+    opacity: 0.08;
+  }
+  90% {
+    opacity: 0.45;
+  }
+  94% {
+    opacity: 0;
+  }
+}
+
+@keyframes snowDrift {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -30px, 0);
+  }
+  15% {
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(18px, 310px, 0);
+  }
+  85% {
+    opacity: 0.75;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-12px, 650px, 0);
+  }
+}
+
+.sky-cloud {
+  animation: cloudTraverse var(--cloud-dur, 32s) linear var(--cloud-delay, 0s) infinite;
+  will-change: transform;
+}
+
+.sky-sun-rays {
+  animation: sunRaysSpin 64s linear infinite;
+  will-change: transform;
+}
+
+.sky-sun-halo {
+  animation: sunBreathe 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.sky-bird {
+  animation: birdGlide var(--bird-dur, 24s) linear var(--bird-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sky-mote {
+  animation: moteRise var(--mote-dur, 10s) ease-in-out var(--mote-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sky-rain {
+  animation: rainFall var(--rain-dur, 1.4s) linear var(--rain-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.sky-storm {
+  animation: stormGlow 11s ease-in-out infinite;
+  will-change: opacity;
+}
+
+.sky-snow {
+  animation: snowDrift var(--snow-dur, 11s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* Splash & Glassmorphism Skeleton Shimmer */
+@keyframes splashEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.splash-enter {
+  animation: splashEnter 460ms var(--ease-out) forwards;
+}
+
+@keyframes glassShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.glass-skeleton {
+  background: linear-gradient(
+    110deg,
+    rgba(255, 255, 255, 0.35) 25%,
+    rgba(255, 255, 255, 0.78) 45%,
+    rgba(255, 255, 255, 0.35) 65%
+  );
+  background-size: 200% 100%;
+  animation: glassShimmer 1.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .word-reveal,
+  .soft-enter,
+  .modal-enter,
+  .tab-view-enter,
+  .splash-enter {
+    animation: simpleFade 200ms ease forwards;
+  }
+  .glass-skeleton {
+    animation: none;
+    background: rgba(255, 255, 255, 0.5);
+  }
+  .sky-animated {
+    animation: none !important;
+  }
+  .pressable:active,
+  .neu-btn:active:not(:disabled),
+  .neu-btn-primary:active:not(:disabled),
+  .neu-btn-rose:active:not(:disabled),
+  .neu-btn-google:active:not(:disabled),
+  .neu-icon-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .seal-ring-progress,
+  .envelope-flap {
+    transition: none !important;
+  }
+}
+
+@keyframes simpleFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

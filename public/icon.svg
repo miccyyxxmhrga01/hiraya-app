@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#7cc0fa" />
+      <stop offset="52%" stop-color="#c4e4fe" />
+      <stop offset="100%" stop-color="#f2f8ff" />
+    </linearGradient>
+    <radialGradient id="sun" cx="76%" cy="22%" r="54%">
+      <stop offset="0%" stop-color="#fff8d6" stop-opacity="0.92" />
+      <stop offset="50%" stop-color="#fef08a" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#fff8d6" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="envBack" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fbff" />
+      <stop offset="100%" stop-color="#dcebfb" />
+    </linearGradient>
+    <linearGradient id="envFlap" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#e7f2fd" />
+    </linearGradient>
+    <radialGradient id="seal" cx="35%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#f6b35e" />
+      <stop offset="60%" stop-color="#d97736" />
+      <stop offset="100%" stop-color="#9e431a" />
+    </radialGradient>
+    <filter id="envShadow" x="-12%" y="-12%" width="124%" height="132%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#13457d" flood-opacity="0.22" />
+    </filter>
+    <filter id="sealShadow" x="-20%" y="-20%" width="140%" height="145%">
+      <feDropShadow dx="0" dy="6" stdDeviation="6" flood-color="#13457d" flood-opacity="0.24" />
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="116" fill="url(#sky)" />
+  <rect width="512" height="512" rx="116" fill="url(#sun)" />
+
+  <!-- Soft drifting cloud behind envelope -->
+  <path
+    d="M84 146 H226 C240 146 250 136 250 124 C250 113 240 104 228 104 C224 91 211 82 196 82 C184 82 173 88 167 98 C161 92 152 88 142 88 C126 88 112 100 109 116 C95 115 83 124 80 136 C74 137 74 146 84 146 Z"
+    fill="rgba(255, 255, 255, 0.55)"
+  />
+
+  <!-- Layered Envelope -->
+  <g filter="url(#envShadow)">
+    <rect x="78" y="152" width="356" height="228" rx="30" fill="url(#envBack)" stroke="#ffffff" stroke-width="3" />
+    <path d="M84 374 L236 258 Q256 244 276 258 L428 374 Z" fill="#ffffff" fill-opacity="0.72" />
+    <path d="M82 158 L256 286 L430 158" fill="url(#envFlap)" stroke="#8cb6df" stroke-opacity="0.35" stroke-width="2.5" stroke-linejoin="round" />
+  </g>
+
+  <!-- Scalloped Wax Seal -->
+  <g filter="url(#sealShadow)" transform="translate(256 276)">
+    <path
+      d="M0 -54 C12 -54, 19 -48, 29 -45 C39 -41, 47 -31, 49 -19 C52 -8, 52 5, 48 17 C44 29, 36 40, 24 45 C12 50, -5 50, -17 45 C-29 41, -40 31, -45 19 C-50 7, -50 -8, -45 -20 C-41 -32, -32 -42, -20 -47 C-12 -51, -7 -54, 0 -54 Z"
+      fill="url(#seal)"
+    />
+    <circle cx="0" cy="0" r="37" fill="none" stroke="#fff7ed" stroke-opacity="0.4" stroke-width="2" />
+    <circle cx="0" cy="0" r="12" fill="#fff7ed" />
+    <g stroke="#fff7ed" stroke-width="4" stroke-linecap="round">
+      <line x1="0" y1="-26" x2="0" y2="-19" />
+      <line x1="0" y1="19" x2="0" y2="26" />
+      <line x1="-26" y1="0" x2="-19" y2="0" />
+      <line x1="19" y1="0" x2="26" y2="0" />
+      <line x1="-18" y1="-18" x2="-13" y2="-13" />
+      <line x1="13" y1="13" x2="18" y2="18" />
+      <line x1="18" y1="-18" x2="13" y2="-13" />
+      <line x1="-13" y1="13" x2="-18" y2="18" />
+    </g>
+  </g>
+</svg>
