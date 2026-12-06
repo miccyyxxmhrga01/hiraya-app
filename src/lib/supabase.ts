@@ -11,6 +11,9 @@ function normalizeSupabaseUrl(raw?: string): string | null {
   try {
     const parsed = new URL(cleaned);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      if (parsed.hostname.endsWith('.supabase.com')) {
+        parsed.hostname = parsed.hostname.replace(/\.supabase\.com$/i, '.supabase.co');
+      }
       return parsed.origin;
     }
     return null;
