@@ -34,6 +34,32 @@ function wrapCanvasText(
   return lines;
 }
 
+/**
+ * Safari 15 (iPhone 7 Plus / iOS 15.8) does not implement CanvasRenderingContext2D.roundRect,
+ * which was added in Safari 16. Using arcTo/quadraticCurveTo guarantees compatibility everywhere.
+ */
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number
+) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
 function drawSoftCloud(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -136,8 +162,7 @@ function drawHirayaAppIcon(ctx: CanvasRenderingContext2D, x: number, y: number, 
   tileGrad.addColorStop(0.55, '#c4e4fe');
   tileGrad.addColorStop(1, '#f2f8ff');
   ctx.fillStyle = tileGrad;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, size, size, size * 0.24);
+  drawRoundedRect(ctx, 0, 0, size, size, size * 0.24);
   ctx.fill();
 
   ctx.shadowColor = 'transparent';
@@ -150,8 +175,7 @@ function drawHirayaAppIcon(ctx: CanvasRenderingContext2D, x: number, y: number, 
   sunGlow.addColorStop(0, 'rgba(255, 248, 214, 0.9)');
   sunGlow.addColorStop(1, 'rgba(255, 248, 214, 0)');
   ctx.fillStyle = sunGlow;
-  ctx.beginPath();
-  ctx.roundRect(0, 0, size, size, size * 0.24);
+  drawRoundedRect(ctx, 0, 0, size, size, size * 0.24);
   ctx.fill();
 
   // Crisp envelope inside icon
@@ -161,8 +185,7 @@ function drawHirayaAppIcon(ctx: CanvasRenderingContext2D, x: number, y: number, 
   const eh = size * 0.44;
 
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.roundRect(ex, ey, ew, eh, size * 0.06);
+  drawRoundedRect(ctx, ex, ey, ew, eh, size * 0.06);
   ctx.fill();
 
   ctx.strokeStyle = 'rgba(130, 175, 220, 0.55)';
@@ -202,6 +225,8 @@ export function ShareCardModal({
 }: ShareCardModalProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string>('');
+  const [cardBlob, setCardBlob] = useState<Blob | null>(null);
+  const [renderError, setRenderError] = useState<string>('');
   const [cardLang, setCardLang] = useState<LanguagePref>(lang);
 
   useEffect(() => {
@@ -211,21 +236,23 @@ export function ShareCardModal({
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
+    setRenderError('');
 
     const renderCard = async () => {
-      if (document.fonts && document.fonts.ready) {
-        try {
-          await document.fonts.ready;
-        } catch {
-          // continue with available fonts
+      try {
+        if (document.fonts && document.fonts.ready) {
+          try {
+            await document.fonts.ready;
+          } catch {
+            // continue with available fonts
+          }
         }
-      }
-      if (cancelled) return;
+        if (cancelled) return;
 
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
 
       const w = 1080;
       const h = 1920;
@@ -308,22 +335,19 @@ export function ShareCardModal({
       cardGrad.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
       cardGrad.addColorStop(1, 'rgba(255, 255, 255, 0.52)');
       ctx.fillStyle = cardGrad;
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 52);
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 52);
       ctx.fill();
       ctx.restore();
 
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
       ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(cardX, cardY, cardW, cardH, 52);
+      drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 52);
       ctx.stroke();
 
       // Delicate inset hairline border
       ctx.strokeStyle = isGolden ? 'rgba(217, 119, 6, 0.22)' : 'rgba(23, 88, 176, 0.14)';
       ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(cardX + 24, cardY + 24, cardW - 48, cardH - 48, 36);
+      drawRoundedRect(ctx, cardX + 24, cardY + 24, cardW - 48, cardH - 48, 36);
       ctx.stroke();
 
       // 5. Wax Seal Medallion overlapping top of card
@@ -415,8 +439,21 @@ export function ShareCardModal({
         footerY + 14
       );
 
-      if (!cancelled) {
-        setDataUrl(canvas.toDataURL('image/png'));
+        if (!cancelled) {
+          const url = canvas.toDataURL('image/png');
+          setDataUrl(url);
+          if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((blob) => {
+              if (!cancelled && blob) {
+                setCardBlob(blob);
+              }
+            }, 'image/png');
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          setRenderError('Could not render card preview on this device.');
+        }
       }
     };
 
@@ -428,32 +465,62 @@ export function ShareCardModal({
 
   if (!open) return null;
 
-  const handleDownload = () => {
+  const isIOSDevice =
+    typeof navigator !== 'undefined' &&
+    (/iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
+
+  const getPngBlob = async (): Promise<Blob | null> => {
+    if (cardBlob) return cardBlob;
+    if (!dataUrl) return null;
+    try {
+      const res = await fetch(dataUrl);
+      return await res.blob();
+    } catch {
+      return null;
+    }
+  };
+
+  const triggerBlobDownload = async () => {
     if (!dataUrl) return;
+    const filename = `hiraya-${dateKey}-${cardLang}.png`;
+    const blob = await getPngBlob();
+    if (blob) {
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+      return;
+    }
     const link = document.createElement('a');
     link.href = dataUrl;
-    link.download = `hiraya-${dateKey}-${cardLang}.png`;
+    link.download = filename;
     link.click();
   };
 
   const handleNativeShare = async () => {
     if (!dataUrl) return;
     try {
-      const res = await fetch(dataUrl);
-      const blob = await res.blob();
-      const file = new File([blob], `hiraya-${dateKey}.png`, { type: 'image/png' });
+      const blob = await getPngBlob();
       const shareText =
         cardLang === 'both'
           ? `“${quote.textEn}”\n“${quote.textTl}”`
           : `“${cardLang === 'tl' ? quote.textTl : quote.textEn}”`;
 
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          files: [file],
-          title: 'Hiraya',
-          text: shareText,
-        });
-        return;
+      if (blob) {
+        const file = new File([blob], `hiraya-${dateKey}-${cardLang}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Hiraya',
+            text: shareText,
+          });
+          return;
+        }
       }
       if (navigator.share) {
         await navigator.share({
@@ -462,10 +529,22 @@ export function ShareCardModal({
         });
         return;
       }
-    } catch {
-      // Fall back to download if share canceled or unsupported
+    } catch (err) {
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
     }
-    handleDownload();
+    await triggerBlobDownload();
+  };
+
+  const handleDownload = async () => {
+    if (!dataUrl) return;
+    // On iOS Safari, <a download> on data/blob URLs rarely saves to Photos; the native Share Sheet provides "Save Image".
+    if (isIOSDevice && typeof navigator.share === 'function') {
+      await handleNativeShare();
+      return;
+    }
+    await triggerBlobDownload();
   };
 
   return (
@@ -516,34 +595,46 @@ export function ShareCardModal({
         </div>
 
         <canvas ref={canvasRef} className="hidden" />
-        <div className="mx-auto mb-4 aspect-[9/16] w-48 overflow-hidden rounded-2xl border border-white/90 shadow-xl">
-          {dataUrl && (
+        <div className="mx-auto mb-4 aspect-[9/16] w-48 overflow-hidden rounded-2xl border border-white/90 bg-white/40 shadow-xl">
+          {renderError ? (
+            <div className="flex h-full items-center justify-center p-4 text-center text-xs text-[#6584a3]">
+              {renderError}
+            </div>
+          ) : dataUrl ? (
             <img
               src={dataUrl}
               alt="Hiraya story card preview"
-              className="h-full w-full object-cover"
+              className="allow-callout h-full w-full object-cover"
             />
+          ) : (
+            <div className="glass-skeleton h-full w-full" />
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <button
             type="button"
+            disabled={!dataUrl}
             onClick={handleDownload}
-            className="neu-btn flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold"
+            className="neu-btn flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
           >
             <Download className="h-4 w-4" />
             <span>Save PNG</span>
           </button>
           <button
             type="button"
+            disabled={!dataUrl}
             onClick={handleNativeShare}
-            className="neu-btn-primary flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold"
+            className="neu-btn-primary flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
           >
             <Share2 className="h-4 w-4" />
             <span>Share</span>
           </button>
         </div>
+
+        <p className="mt-2.5 text-center text-[11px] leading-snug text-[#476582]">
+          On iPhone: tap <strong>Share → Save Image</strong>, or press &amp; hold the card above to save to Photos.
+        </p>
       </div>
     </div>
   );

@@ -20,6 +20,7 @@
 }
 
 html {
+  height: -webkit-fill-available;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
@@ -29,6 +30,8 @@ html {
 }
 
 body {
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
   margin: 0;
   padding: 0;
   background: linear-gradient(180deg, var(--sky-top) 0%, var(--sky-mid) 48%, var(--sky-low) 100%);
@@ -36,11 +39,55 @@ body {
   overscroll-behavior: none;
 }
 
-/* Prevent iOS Safari zoom on input focus */
+#root {
+  height: -webkit-fill-available;
+}
+
+/* iOS 15-safe viewport height cascade (Safari 15.0–15.3 lacks dvh) */
+.h-app-screen {
+  height: 100vh;
+  height: -webkit-fill-available;
+  height: 100dvh;
+}
+
+.min-h-app-screen {
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+}
+
+.max-h-sheet {
+  max-height: 85vh;
+  max-height: 85dvh;
+}
+
+@media (min-width: 640px) {
+  .sm\:h-app-frame {
+    height: calc(100vh - 2rem);
+    height: calc(100dvh - 2rem);
+  }
+}
+
+/* Prevent iOS Safari zoom on input focus & normalize native pickers */
 input,
 textarea,
 select {
   font-size: 16px;
+}
+
+input[type="time"],
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  line-height: 1.25;
+}
+
+/* Allow iOS Safari native long-press image saving inside Share Card */
+.allow-callout {
+  -webkit-touch-callout: default !important;
+  -webkit-user-select: auto !important;
+  user-select: auto !important;
 }
 
 /* Native touch ergonomics for controls */
@@ -95,6 +142,8 @@ a,
   );
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
     0 18px 40px -18px rgba(15, 68, 122, 0.2),
@@ -109,6 +158,8 @@ a,
   );
   backdrop-filter: blur(22px) saturate(185%);
   -webkit-backdrop-filter: blur(22px) saturate(185%);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border: 1px solid rgba(245, 184, 65, 0.55);
   box-shadow:
     0 18px 42px -16px rgba(217, 140, 26, 0.24),
@@ -123,6 +174,8 @@ a,
   );
   backdrop-filter: blur(22px) saturate(175%);
   -webkit-backdrop-filter: blur(22px) saturate(175%);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border: 1px solid rgba(244, 134, 156, 0.48);
   box-shadow:
     0 18px 40px -18px rgba(190, 56, 86, 0.18),
@@ -137,6 +190,8 @@ a,
   );
   backdrop-filter: blur(28px) saturate(190%);
   -webkit-backdrop-filter: blur(28px) saturate(190%);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border: 1px solid rgba(255, 255, 255, 0.92);
   box-shadow:
     0 28px 64px -18px rgba(14, 58, 108, 0.34),
@@ -151,6 +206,8 @@ a,
   );
   backdrop-filter: blur(24px) saturate(185%);
   -webkit-backdrop-filter: blur(24px) saturate(185%);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border-top: 1px solid rgba(255, 255, 255, 0.88);
   box-shadow:
     0 -12px 30px -14px rgba(18, 72, 130, 0.16),
@@ -161,6 +218,8 @@ a,
   background: rgba(226, 241, 253, 0.62);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
   border: 1px solid rgba(255, 255, 255, 0.82);
   box-shadow:
     inset 3px 3px 7px rgba(112, 156, 200, 0.28),

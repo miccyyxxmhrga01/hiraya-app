@@ -143,7 +143,7 @@ export function SettingsView({
             </p>
           ) : user ? (
             <div className="mt-2.5 flex items-center gap-2">
-              <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <span className="rounded-full bg-[#10b981]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[#065f46]">
                 {syncStatus === 'syncing' ? 'Syncing with Supabase…' : 'Cloud Synced'}
               </span>
               <span className="text-xs text-[#5a7a99]">Keepsake &amp; Letters backed up</span>
@@ -262,7 +262,7 @@ export function SettingsView({
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-semibold text-[#0f2744]">Morning Reminder</p>
                   {hasPushSubscription && (
-                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    <span className="rounded-full bg-[#10b981]/15 px-2 py-0.5 text-[10px] font-semibold text-[#065f46]">
                       Push Connected
                     </span>
                   )}

@@ -328,7 +328,7 @@ export function LettersView() {
           aria-modal="true"
           aria-label="Read letter"
         >
-          <div className="glass-modal modal-enter pb-sheet-safe max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-t-3xl p-6 text-[#0f2744] sm:rounded-3xl">
+          <div className="glass-modal modal-enter pb-sheet-safe max-h-sheet w-full max-w-md overflow-y-auto rounded-t-3xl p-6 text-[#0f2744] sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="text-xs font-semibold text-[#9c344f]">

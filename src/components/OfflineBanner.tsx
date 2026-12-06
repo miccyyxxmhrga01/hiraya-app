@@ -31,7 +31,7 @@ export function OfflineBanner() {
   if (online && justReconnected) {
     return (
       <div className="soft-enter px-4 pt-2" role="status" aria-live="polite">
-        <div className="glass-panel flex items-center justify-center gap-2 rounded-2xl border-emerald-400/45 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+        <div className="glass-panel flex items-center justify-center gap-2 rounded-2xl border-[#34d399]/50 px-3.5 py-2 text-xs font-semibold text-[#065f46]">
           <Wifi className="h-3.5 w-3.5" />
           <span>Back online — cloud sync ready</span>
         </div>

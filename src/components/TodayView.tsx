@@ -96,11 +96,11 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
   return (
     <div className="relative isolate flex min-h-full flex-col justify-between overflow-x-clip px-5 pb-6 pt-safe">
       {/* Real-time weather sky loop (Today page only, softly blurred & veiled so it never overpowers) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-        style={{ filter: 'blur(3.5px)', opacity: 0.82 }}
-      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+          style={{ filter: 'blur(3.5px)', opacity: 0.82, transform: 'translateZ(0)' }}
+        >
         {/* Atmospheric tint by live weather condition */}
         <div
           className="absolute inset-0 transition-colors duration-1000"
@@ -304,7 +304,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
       {/* Soft frosted sky veil over weather so background is dreamy and never too sharp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#bfe2fc]/22 via-[#e2f1fe]/18 to-[#f4faff]/28 backdrop-blur-[1px]"
+        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#bfe2fc]/26 via-[#e2f1fe]/22 to-[#f4faff]/32"
       />
 
       {/* Subtle sunlit horizon warmth behind frosted sky glass */}

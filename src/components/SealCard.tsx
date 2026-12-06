@@ -139,6 +139,7 @@ export function SealCard({
           onPointerUp={cancelHold}
           onPointerLeave={cancelHold}
           onPointerCancel={cancelHold}
+          onContextMenu={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
               e.preventDefault();
@@ -151,6 +152,9 @@ export function SealCard({
             }
           }}
           style={{
+            touchAction: 'none',
+            WebkitTouchCallout: 'none',
+            WebkitUserSelect: 'none',
             boxShadow: `${theme.aura}, 0 0 0 1px rgba(255,255,255,0.9)`,
             transform: unlocked
               ? 'translateY(-18px) scale(0.94)'
@@ -245,6 +249,8 @@ export function SealCard({
           <div
             className="envelope-flap pointer-events-none absolute inset-x-0 top-0 h-[120px] origin-top"
             style={{
+              WebkitBackfaceVisibility: 'hidden',
+              backfaceVisibility: 'hidden',
               transform: unlocked
                 ? 'rotateX(-150deg)'
                 : holding

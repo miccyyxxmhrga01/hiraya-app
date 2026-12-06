@@ -173,7 +173,7 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
           />
 
           {error && (
-            <p className="rounded-lg bg-rose-500/15 px-3 py-2 text-xs font-medium text-[#9c2a43]">
+            <p className="rounded-lg bg-[#f43f5e]/15 px-3 py-2 text-xs font-medium text-[#9c2a43]">
               {error}
             </p>
           )}

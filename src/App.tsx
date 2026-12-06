@@ -88,7 +88,7 @@ function HirayaShell() {
   ];
 
   return (
-    <div className="relative flex min-h-[100dvh] w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744] sm:py-4">
+    <div className="min-h-app-screen relative flex w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744] sm:py-4">
       <SplashScreen />
 
       {/* Desktop atmospheric sky clouds & sunlit glow */}
@@ -108,7 +108,7 @@ function HirayaShell() {
       </div>
 
       {/* App Shell (edge-to-edge on mobile, floating frosted phone frame on desktop) */}
-      <div className="relative z-10 flex h-[100dvh] w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:h-[calc(100dvh-2rem)] sm:max-h-[860px] sm:rounded-[36px] sm:border sm:border-white/85 sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)]">
+      <div className="h-app-screen sm:h-app-frame relative z-10 flex w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:max-h-[860px] sm:rounded-[36px] sm:border sm:border-white/85 sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)]">
         {/* Inner sky orbs refracted through glass cards */}
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div
