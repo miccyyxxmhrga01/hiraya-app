@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
 import { LanguagePref, Quote } from '../types';
 import { formatLongDate } from '../lib/dateUtils';
+import { useHiraya } from '../lib/store';
+import { resolveEffectiveWeather } from './WeatherSkyBackdrop';
 
 interface ShareCardModalProps {
   open: boolean;
@@ -65,18 +67,41 @@ function drawSoftCloud(
   x: number,
   y: number,
   scale: number,
-  alpha: number
+  alpha: number,
+  colorRgb = '255, 255, 255'
 ) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale, scale);
-  ctx.fillStyle = `rgba(255, 255, 255, ${alpha})`;
+  ctx.fillStyle = `rgba(${colorRgb}, ${alpha})`;
   ctx.beginPath();
   ctx.arc(0, 0, 56, 0, Math.PI * 2);
   ctx.arc(54, -14, 68, 0, Math.PI * 2);
   ctx.arc(118, -4, 54, 0, Math.PI * 2);
   ctx.arc(160, 10, 38, 0, Math.PI * 2);
   ctx.arc(-44, 12, 38, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawCrescentMoon(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number,
+  alpha: number
+) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(-0.42);
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = 'rgba(224, 242, 254, 0.55)';
+  ctx.shadowBlur = 32;
+  ctx.fillStyle = '#f4f8ff';
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, Math.PI * 0.5, -Math.PI * 0.5, false);
+  ctx.bezierCurveTo(-radius * 0.65, -radius * 0.52, -radius * 0.65, radius * 0.52, 0, radius);
+  ctx.closePath();
   ctx.fill();
   ctx.restore();
 }
@@ -223,6 +248,11 @@ export function ShareCardModal({
   isGolden,
   lang,
 }: ShareCardModalProps) {
+  const { weather, weatherOverride } = useHiraya();
+  const { effectiveMood, isNight, effectiveLabel } = resolveEffectiveWeather(
+    weather,
+    weatherOverride
+  );
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [dataUrl, setDataUrl] = useState<string>('');
   const [cardBlob, setCardBlob] = useState<Blob | null>(null);
@@ -259,12 +289,43 @@ export function ShareCardModal({
       canvas.width = w;
       canvas.height = h;
 
-      // 1. Morning Sky-Blue gradient (or Champagne Gold for Golden Notes)
+      // 1. Real-time Sky Gradient matching live weather & day/night state
       const sky = ctx.createLinearGradient(0, 0, 0, h);
-      if (isGolden) {
+      if (isNight) {
+        if (isGolden) {
+          sky.addColorStop(0, '#0a152e');
+          sky.addColorStop(0.5, '#1b2f58');
+          sky.addColorStop(1, '#3a3428');
+        } else if (effectiveMood === 'storm' || effectiveMood === 'rain') {
+          sky.addColorStop(0, '#060d1c');
+          sky.addColorStop(0.55, '#101e38');
+          sky.addColorStop(1, '#1a2f52');
+        } else if (effectiveMood === 'cloudy') {
+          sky.addColorStop(0, '#0b152b');
+          sky.addColorStop(0.55, '#17294a');
+          sky.addColorStop(1, '#243b66');
+        } else {
+          sky.addColorStop(0, '#081228');
+          sky.addColorStop(0.46, '#13264c');
+          sky.addColorStop(0.82, '#1f3a6b');
+          sky.addColorStop(1, '#294a7d');
+        }
+      } else if (isGolden) {
         sky.addColorStop(0, '#96cdfa');
         sky.addColorStop(0.45, '#fef3c7');
         sky.addColorStop(1, '#fde68a');
+      } else if (effectiveMood === 'storm') {
+        sky.addColorStop(0, '#4c6c96');
+        sky.addColorStop(0.55, '#7a9bc2');
+        sky.addColorStop(1, '#b6cde6');
+      } else if (effectiveMood === 'rain') {
+        sky.addColorStop(0, '#6b96c4');
+        sky.addColorStop(0.55, '#9bbcdf');
+        sky.addColorStop(1, '#cfe2f5');
+      } else if (effectiveMood === 'cloudy') {
+        sky.addColorStop(0, '#9bbfe0');
+        sky.addColorStop(0.55, '#c7dff5');
+        sky.addColorStop(1, '#e5f1fc');
       } else {
         sky.addColorStop(0, '#87c6fa');
         sky.addColorStop(0.42, '#cbe7fe');
@@ -274,36 +335,117 @@ export function ShareCardModal({
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
 
-      // 2. Soft morning sun halo + subtle beams at top-right
-      const sunHalo = ctx.createRadialGradient(w * 0.85, h * 0.14, 20, w * 0.85, h * 0.14, 620);
-      sunHalo.addColorStop(
-        0,
-        isGolden ? 'rgba(254, 240, 138, 0.85)' : 'rgba(255, 250, 232, 0.85)'
-      );
-      sunHalo.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = sunHalo;
-      ctx.fillRect(0, 0, w, h);
+      // 2. Nighttime stars & glowing crescent moon OR daytime sun halo & rays
+      if (isNight) {
+        const stars = [
+          [110, 120, 3.2], [290, 95, 2.5], [480, 155, 3], [670, 88, 2.2], [920, 185, 3.5],
+          [165, 255, 2.8], [390, 230, 2.2], [580, 265, 3.2], [790, 290, 2.5], [990, 340, 2.8],
+          [85, 420, 2.4], [250, 510, 3], [960, 540, 3.2], [130, 740, 2.6], [980, 790, 2.4],
+          [90, 1020, 2.8], [975, 1120, 3], [140, 1340, 2.5], [930, 1410, 3.2], [210, 1510, 2.6],
+          [420, 1565, 3], [660, 1500, 2.4], [835, 1580, 3.4], [150, 1690, 2.5], [340, 1775, 2.8],
+          [760, 1740, 2.6], [945, 1715, 3], [540, 1840, 2.2],
+        ];
+        const starBaseAlpha = effectiveMood === 'clear' ? 0.85 : 0.38;
+        for (let i = 0; i < stars.length; i++) {
+          const [sx, sy, sr] = stars[i];
+          const alpha = starBaseAlpha * (i % 3 === 0 ? 1 : 0.68);
+          ctx.fillStyle = `rgba(240, 247, 255, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
-      ctx.save();
-      ctx.translate(w * 0.85, h * 0.14);
-      for (let i = 0; i < 10; i++) {
+        if (effectiveMood === 'clear' || effectiveMood === 'cloudy') {
+          const moonHalo = ctx.createRadialGradient(w * 0.82, h * 0.12, 16, w * 0.82, h * 0.12, 460);
+          moonHalo.addColorStop(
+            0,
+            effectiveMood === 'clear' ? 'rgba(226, 239, 255, 0.45)' : 'rgba(191, 219, 254, 0.28)'
+          );
+          moonHalo.addColorStop(0.5, 'rgba(147, 197, 253, 0.14)');
+          moonHalo.addColorStop(1, 'rgba(147, 197, 253, 0)');
+          ctx.fillStyle = moonHalo;
+          ctx.fillRect(0, 0, w, h);
+
+          drawCrescentMoon(ctx, w * 0.82, h * 0.12, 66, effectiveMood === 'clear' ? 0.92 : 0.56);
+        }
+      } else if (effectiveMood === 'clear') {
+        const sunHalo = ctx.createRadialGradient(w * 0.85, h * 0.14, 20, w * 0.85, h * 0.14, 620);
+        sunHalo.addColorStop(
+          0,
+          isGolden ? 'rgba(254, 240, 138, 0.85)' : 'rgba(255, 250, 232, 0.85)'
+        );
+        sunHalo.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = sunHalo;
+        ctx.fillRect(0, 0, w, h);
+
         ctx.save();
-        ctx.rotate((i * Math.PI) / 5);
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(-32, 760);
-        ctx.lineTo(32, 760);
-        ctx.closePath();
-        ctx.fill();
+        ctx.translate(w * 0.85, h * 0.14);
+        for (let i = 0; i < 10; i++) {
+          ctx.save();
+          ctx.rotate((i * Math.PI) / 5);
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(-32, 760);
+          ctx.lineTo(32, 760);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
         ctx.restore();
       }
-      ctx.restore();
 
-      // 3. Softly layered morning clouds & light motes
-      drawSoftCloud(ctx, 180, 260, 1.4, 0.42);
-      drawSoftCloud(ctx, 840, 1520, 1.35, 0.48);
-      drawSoftCloud(ctx, 120, 1600, 1.0, 0.35);
+      // 3. Weather clouds, raindrops, storm flash, snow & light motes
+      const cloudRgb = isNight
+        ? effectiveMood === 'rain' || effectiveMood === 'storm'
+          ? '108, 136, 178'
+          : '148, 179, 222'
+        : '255, 255, 255';
+      const cloudOp = isNight ? 0.24 : effectiveMood === 'clear' ? 0.42 : 0.68;
+      drawSoftCloud(ctx, 180, 250, 1.4, cloudOp, cloudRgb);
+      drawSoftCloud(ctx, 840, 1520, 1.35, cloudOp * 1.1, cloudRgb);
+      drawSoftCloud(ctx, 120, 1620, 1.0, cloudOp * 0.85, cloudRgb);
+      if (effectiveMood !== 'clear') {
+        drawSoftCloud(ctx, 760, 310, 1.25, cloudOp, cloudRgb);
+      }
+
+      if (effectiveMood === 'rain' || effectiveMood === 'storm') {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = isNight ? 'rgba(191, 219, 254, 0.42)' : 'rgba(255, 255, 255, 0.56)';
+        const dropCount = effectiveMood === 'storm' ? 46 : 34;
+        for (let i = 0; i < dropCount; i++) {
+          const rx = ((i * 173 + 67) % 1040) + 20;
+          const ry = ((i * 293 + 41) % 1840) + 30;
+          const len = 38 + (i % 3) * 18;
+          ctx.lineWidth = i % 2 === 0 ? 3 : 2;
+          ctx.beginPath();
+          ctx.moveTo(rx, ry);
+          ctx.lineTo(rx - len * 0.2, ry + len);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (effectiveMood === 'storm') {
+          const lightningGlow = ctx.createRadialGradient(w * 0.68, h * 0.16, 10, w * 0.68, h * 0.16, 480);
+          lightningGlow.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
+          lightningGlow.addColorStop(1, 'rgba(147, 197, 253, 0)');
+          ctx.fillStyle = lightningGlow;
+          ctx.fillRect(0, 0, w, h);
+        }
+      }
+
+      if (effectiveMood === 'snow') {
+        for (let i = 0; i < 34; i++) {
+          const fx = ((i * 197 + 43) % 1020) + 30;
+          const fy = ((i * 269 + 89) % 1820) + 40;
+          const fr = 4 + (i % 4) * 2.5;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+          ctx.beginPath();
+          ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
 
       const motes = [
         [210, 1460, 7],
@@ -314,7 +456,11 @@ export function ShareCardModal({
         [770, 310, 6],
       ];
       for (const [mx, my, mr] of motes) {
-        ctx.fillStyle = isGolden ? 'rgba(254, 240, 138, 0.78)' : 'rgba(255, 255, 255, 0.82)';
+        ctx.fillStyle = isNight
+          ? 'rgba(224, 242, 254, 0.6)'
+          : isGolden
+          ? 'rgba(254, 240, 138, 0.78)'
+          : 'rgba(255, 255, 255, 0.82)';
         ctx.beginPath();
         ctx.arc(mx, my, mr, 0, Math.PI * 2);
         ctx.fill();
@@ -327,19 +473,28 @@ export function ShareCardModal({
       const cardH = 1090;
 
       ctx.save();
-      ctx.shadowColor = isGolden ? 'rgba(180, 110, 12, 0.22)' : 'rgba(15, 68, 122, 0.18)';
+      ctx.shadowColor = isNight
+        ? 'rgba(4, 10, 26, 0.52)'
+        : isGolden
+        ? 'rgba(180, 110, 12, 0.22)'
+        : 'rgba(15, 68, 122, 0.18)';
       ctx.shadowBlur = 46;
       ctx.shadowOffsetY = 24;
 
       const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardW, cardY + cardH);
-      cardGrad.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
-      cardGrad.addColorStop(1, 'rgba(255, 255, 255, 0.52)');
+      if (isNight) {
+        cardGrad.addColorStop(0, 'rgba(244, 249, 255, 0.88)');
+        cardGrad.addColorStop(1, 'rgba(226, 239, 255, 0.76)');
+      } else {
+        cardGrad.addColorStop(0, 'rgba(255, 255, 255, 0.78)');
+        cardGrad.addColorStop(1, 'rgba(255, 255, 255, 0.52)');
+      }
       ctx.fillStyle = cardGrad;
       drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 52);
       ctx.fill();
       ctx.restore();
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.strokeStyle = isNight ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.94)';
       ctx.lineWidth = 3;
       drawRoundedRect(ctx, cardX, cardY, cardW, cardH, 52);
       ctx.stroke();
@@ -353,14 +508,18 @@ export function ShareCardModal({
       // 5. Wax Seal Medallion overlapping top of card
       drawWaxSealMedallion(ctx, w / 2, cardY, 54, isGolden);
 
-      // 6. Date / Golden label
+      // 6. Date / Live Sky & Golden label
+      const skyTag =
+        weather.tempC !== null && weatherOverride === 'auto'
+          ? `${weather.tempC}° ${effectiveLabel}`
+          : effectiveLabel;
       ctx.textAlign = 'center';
       ctx.fillStyle = isGolden ? '#92580a' : '#1758b0';
-      ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '600 25px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(
         isGolden
           ? `✦ GOLDEN NOTE · ${formatLongDate(dateKey).toUpperCase()}`
-          : formatLongDate(dateKey).toUpperCase(),
+          : `${formatLongDate(dateKey).toUpperCase()} · ${skyTag.toUpperCase()}`,
         w / 2,
         cardY + 130
       );
@@ -427,11 +586,11 @@ export function ShareCardModal({
       drawHirayaAppIcon(ctx, w / 2 - 148, footerY - 62, iconSize);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#0f2744';
+      ctx.fillStyle = isNight ? '#f0f7ff' : '#0f2744';
       ctx.font = '600 46px Fraunces, Georgia, serif';
       ctx.fillText('Hiraya', w / 2 - 42, footerY - 22);
 
-      ctx.fillStyle = '#476582';
+      ctx.fillStyle = isNight ? '#a5c8ef' : '#476582';
       ctx.font = '500 24px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(
         cardLang === 'tl' ? 'Isang liwanag, bawat umaga.' : 'A little light, every morning.',
@@ -461,7 +620,7 @@ export function ShareCardModal({
     return () => {
       cancelled = true;
     };
-  }, [open, quote, dateKey, isGolden, cardLang]);
+  }, [open, quote, dateKey, isGolden, cardLang, effectiveMood, isNight, effectiveLabel, weather.tempC, weatherOverride]);
 
   if (!open) return null;
 
@@ -558,7 +717,17 @@ export function ShareCardModal({
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src="/icon.svg" alt="" className="h-6 w-6 rounded-lg" />
-            <h3 className="font-serif-quote text-lg font-medium">Share Story Card</h3>
+            <div>
+              <h3 className="font-serif-quote text-lg leading-tight font-medium">
+                Share Story Card
+              </h3>
+              <p className="text-[11px] font-medium text-[#476582]">
+                {isNight ? 'Live Night Sky' : 'Live Day Sky'} ·{' '}
+                {weather.tempC !== null && weatherOverride === 'auto'
+                  ? `${weather.tempC}° ${effectiveLabel}`
+                  : effectiveLabel}
+              </p>
+            </div>
           </div>
           <button
             type="button"

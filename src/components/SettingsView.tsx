@@ -439,7 +439,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.0.4 · Real Google Auth Guard
+          Hiraya v1.0.5 · Real-Time Night &amp; Weather Share Cards
         </p>
       </div>
     </div>
