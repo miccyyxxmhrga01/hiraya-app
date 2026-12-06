@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, Sparkles } from 'lucide-react';
 import { useHiraya } from '../lib/store';
 
@@ -9,7 +9,15 @@ interface AuthModalProps {
 }
 
 export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalProps) {
-  const { signUpWithEmail, signInWithEmail, signInWithGoogle, isSupabaseLive } = useHiraya();
+  const {
+    user,
+    signUpWithEmail,
+    signInWithEmail,
+    signInWithGoogle,
+    isSupabaseLive,
+    authError,
+    clearAuthError,
+  } = useHiraya();
   const [mode, setMode] = useState<'signup' | 'signin'>(initialMode);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,11 +25,20 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  useEffect(() => {
+    if (open && user) {
+      onClose();
+    }
+  }, [open, user, onClose]);
+
   if (!open) return null;
+
+  const activeError = error || authError;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    clearAuthError();
     setBusy(true);
     try {
       const res =
@@ -40,6 +57,7 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
 
   const handleGoogle = async () => {
     setError(null);
+    clearAuthError();
     setBusy(true);
     try {
       const res = await signInWithGoogle();
@@ -88,6 +106,7 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
             onClick={() => {
               setMode('signup');
               setError(null);
+              clearAuthError();
             }}
             className={`rounded-xl py-2 ${
               mode === 'signup' ? 'neu-btn-active text-[#14509e]' : 'neu-btn text-[#476582]'
@@ -100,6 +119,7 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
             onClick={() => {
               setMode('signin');
               setError(null);
+              clearAuthError();
             }}
             className={`rounded-xl py-2 ${
               mode === 'signin' ? 'neu-btn-active text-[#14509e]' : 'neu-btn text-[#476582]'
@@ -172,9 +192,9 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
             className="glass-input w-full rounded-xl px-3.5 py-3 text-[#0f2744] placeholder:text-[#6584a3] focus:border-[#2b7de0]/50 focus:outline-none"
           />
 
-          {error && (
+          {activeError && (
             <p className="rounded-lg bg-[#f43f5e]/15 px-3 py-2 text-xs font-medium text-[#9c2a43]">
-              {error}
+              {activeError}
             </p>
           )}
 
@@ -189,8 +209,10 @@ export function AuthModal({ open, onClose, initialMode = 'signup' }: AuthModalPr
 
         {!isSupabaseLive && (
           <p className="mt-3 text-center text-xs text-[#5a7a99]">
-            Running in local preview mode — connects to live Supabase once you add keys in{' '}
-            <code className="font-semibold text-[#1758b0]">.env</code>.
+            Running in local preview mode — add{' '}
+            <code className="font-semibold text-[#1758b0]">VITE_SUPABASE_URL</code> &amp;{' '}
+            <code className="font-semibold text-[#1758b0]">VITE_SUPABASE_ANON_KEY</code> in
+            Vercel Environment Variables (or local <code className="font-semibold text-[#1758b0]">.env</code>) and redeploy for live Google Sign-In.
           </p>
         )}
       </div>

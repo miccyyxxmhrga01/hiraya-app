@@ -33,7 +33,7 @@ function resolveRoute(pathname: string): { tab: AppTab | null; isNotFound: boole
 }
 
 function HirayaShell() {
-  const { readyLetters } = useHiraya();
+  const { readyLetters, authError } = useHiraya();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -42,6 +42,12 @@ function HirayaShell() {
   const [isNotFound, setIsNotFound] = useState<boolean>(initialRoute.isNotFound);
   const [authOpen, setAuthOpen] = useState(false);
   const scrollPaneRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (authError) {
+      setAuthOpen(true);
+    }
+  }, [authError]);
 
   useEffect(() => {
     const onPopState = () => {

@@ -162,6 +162,8 @@ interface HirayaContextValue {
   resetDemo: () => void;
   isSupabaseLive: boolean;
   syncStatus: 'local' | 'syncing' | 'synced';
+  authError: string | null;
+  clearAuthError: () => void;
 }
 
 interface RemoteProfileRow {
@@ -231,6 +233,8 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   });
   const [weatherOverride, setWeatherOverride] = useState<WeatherPreviewMode>('auto');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const clearAuthError = useCallback(() => setAuthError(null), []);
   const attemptedAiDatesRef = useRef<Set<string>>(new Set());
   const hydratedUserRef = useRef<string | null>(null);
 
@@ -477,6 +481,22 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     } catch {
       hydratedUserRef.current = null;
       setSyncStatus('local');
+    }
+  }, []);
+
+  // Surface any Supabase / Google OAuth redirect error parameters cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const rawError =
+      searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error');
+    if (rawError) {
+      setAuthError(rawError);
+      window.history.replaceState({}, '', window.location.pathname);
     }
   }, []);
 
@@ -1088,10 +1108,14 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async (): Promise<{ error?: string }> => {
+    setAuthError(null);
     if (supabase) {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: window.location.origin },
+        options: {
+          redirectTo: `${window.location.origin}/`,
+          queryParams: { prompt: 'select_account' },
+        },
       });
       if (error) return { error: error.message };
       return {};
@@ -1235,6 +1259,8 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     resetDemo,
     isSupabaseLive: isSupabaseConfigured,
     syncStatus,
+    authError,
+    clearAuthError,
   };
 
   return <HirayaContext.Provider value={value}>{children}</HirayaContext.Provider>;
