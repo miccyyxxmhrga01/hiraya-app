@@ -5,6 +5,7 @@ import { OfflineBanner } from './components/OfflineBanner';
 import { TabSkeleton } from './components/SkeletonView';
 import { SplashScreen } from './components/SplashScreen';
 import { TodayView } from './components/TodayView';
+import { WeatherSkyBackdrop, resolveEffectiveWeather } from './components/WeatherSkyBackdrop';
 import { HirayaProvider, useHiraya } from './lib/store';
 import { AppTab } from './types';
 
@@ -33,7 +34,7 @@ function resolveRoute(pathname: string): { tab: AppTab | null; isNotFound: boole
 }
 
 function HirayaShell() {
-  const { readyLetters, authError } = useHiraya();
+  const { readyLetters, authError, weather, weatherOverride } = useHiraya();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -93,43 +94,75 @@ function HirayaShell() {
     { id: 'settings', label: 'Settings', icon: Settings },
   ];
 
+  const isTodayActive = !isNotFound && tab === 'today';
+  const isTodayNight =
+    isTodayActive && resolveEffectiveWeather(weather, weatherOverride).isNight;
+
   return (
-    <div className="min-h-app-screen relative flex w-full items-center justify-center overflow-hidden bg-gradient-to-b from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744] sm:py-4">
+    <div
+      className={`min-h-app-screen relative flex w-full items-center justify-center overflow-hidden bg-gradient-to-b sm:py-4 ${
+        isTodayNight
+          ? 'from-[#091224] via-[#122242] to-[#1b335c] text-[#f0f7ff]'
+          : 'from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744]'
+      }`}
+    >
       <SplashScreen />
 
       {/* Desktop atmospheric sky clouds & sunlit glow */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
         <div
           className="absolute -left-28 -top-24 h-[420px] w-[420px] rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(255, 255, 255, 0.72), transparent 70%)' }}
+          style={{
+            background: isTodayNight
+              ? 'radial-gradient(circle, rgba(59, 130, 246, 0.22), transparent 70%)'
+              : 'radial-gradient(circle, rgba(255, 255, 255, 0.72), transparent 70%)',
+          }}
         />
         <div
           className="absolute -right-24 top-1/4 h-[380px] w-[380px] rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(96, 175, 247, 0.35), transparent 70%)' }}
+          style={{
+            background: isTodayNight
+              ? 'radial-gradient(circle, rgba(147, 197, 253, 0.16), transparent 70%)'
+              : 'radial-gradient(circle, rgba(96, 175, 247, 0.35), transparent 70%)',
+          }}
         />
         <div
           className="absolute -bottom-24 left-1/2 h-[420px] w-[520px] -translate-x-1/2 rounded-full blur-3xl"
-          style={{ background: 'radial-gradient(circle, rgba(255, 232, 179, 0.45), transparent 70%)' }}
+          style={{
+            background: isTodayNight
+              ? 'radial-gradient(circle, rgba(30, 64, 175, 0.25), transparent 70%)'
+              : 'radial-gradient(circle, rgba(255, 232, 179, 0.45), transparent 70%)',
+          }}
         />
       </div>
 
       {/* App Shell (edge-to-edge on mobile, floating frosted phone frame on desktop) */}
-      <div className="h-app-screen sm:h-app-frame relative z-10 flex w-full max-w-md flex-col overflow-hidden bg-gradient-to-b from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:max-h-[860px] sm:rounded-[36px] sm:border sm:border-white/85 sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)]">
-        {/* Inner sky orbs refracted through glass cards */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className="absolute -left-20 -top-16 h-64 w-64 rounded-full blur-3xl"
-            style={{ background: 'radial-gradient(circle, rgba(255, 255, 255, 0.78), transparent 70%)' }}
-          />
-          <div
-            className="absolute -right-20 top-1/3 h-64 w-64 rounded-full blur-3xl"
-            style={{ background: 'radial-gradient(circle, rgba(108, 184, 250, 0.42), transparent 70%)' }}
-          />
-          <div
-            className="absolute -bottom-16 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full blur-3xl"
-            style={{ background: 'radial-gradient(circle, rgba(255, 224, 158, 0.48), transparent 70%)' }}
-          />
-        </div>
+      <div
+        className={`h-app-screen sm:h-app-frame relative z-10 flex w-full max-w-md flex-col overflow-hidden bg-gradient-to-b sm:max-h-[860px] sm:rounded-[36px] sm:border sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)] ${
+          isTodayNight
+            ? 'today-night from-[#081228] via-[#13264c] to-[#1f3a6b] sm:border-white/25'
+            : 'from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:border-white/85'
+        }`}
+      >
+        {isTodayActive ? (
+          <WeatherSkyBackdrop />
+        ) : (
+          /* Inner sky orbs refracted through glass cards on secondary tabs */
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div
+              className="absolute -left-20 -top-16 h-64 w-64 rounded-full blur-3xl"
+              style={{ background: 'radial-gradient(circle, rgba(255, 255, 255, 0.78), transparent 70%)' }}
+            />
+            <div
+              className="absolute -right-20 top-1/3 h-64 w-64 rounded-full blur-3xl"
+              style={{ background: 'radial-gradient(circle, rgba(108, 184, 250, 0.42), transparent 70%)' }}
+            />
+            <div
+              className="absolute -bottom-16 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full blur-3xl"
+              style={{ background: 'radial-gradient(circle, rgba(255, 224, 158, 0.48), transparent 70%)' }}
+            />
+          </div>
+        )}
 
         <div className="relative z-20 shrink-0">
           <OfflineBanner />
@@ -140,7 +173,7 @@ function HirayaShell() {
           {isNotFound ? (
             <NotFoundView pathname={pathname} onGoHome={() => navigateTab('today')} />
           ) : (
-            <div key={tab} className="tab-view-enter min-h-full">
+            <div key={tab} className="tab-view-enter flex min-h-full flex-col">
               {tab === 'today' && (
                 <TodayView
                   onOpenAuth={() => setAuthOpen(true)}
@@ -179,7 +212,11 @@ function HirayaShell() {
                   aria-current={active ? 'page' : undefined}
                   className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-xs font-semibold ${
                     active
-                      ? 'neu-btn-active text-[#14509e]'
+                      ? isTodayNight
+                        ? 'neu-btn-active text-[#e8f2ff]'
+                        : 'neu-btn-active text-[#14509e]'
+                      : isTodayNight
+                      ? 'pressable text-[#9ab8db]'
                       : 'pressable text-[#577593]'
                   }`}
                 >

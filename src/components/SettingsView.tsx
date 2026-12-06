@@ -437,7 +437,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.0.2 · iOS 15 + Night Sky
+          Hiraya v1.0.3 · Full-Screen Live Sky + iOS Web Fix
         </p>
       </div>
     </div>

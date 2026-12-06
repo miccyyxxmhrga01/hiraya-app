@@ -1,11 +1,11 @@
-const CACHE_NAME = 'hiraya-shell-v3';
-const APP_SHELL = ['/', '/manifest.json', '/favicon.svg', '/icon.svg', '/icon-192.png'];
+const CACHE_NAME = 'hiraya-shell-v4';
+const APP_SHELL = ['/manifest.json', '/favicon.svg', '/icon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
+      .then((cache) => cache.addAll(APP_SHELL).catch(() => {}))
       .then(() => self.skipWaiting())
   );
 });
@@ -23,6 +23,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  // Never intercept top-level page navigations so iOS Safari never rejects redirected responses
+  if (event.request.mode === 'navigate') return;
+
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   if (
@@ -37,13 +40,15 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        if (response && response.status === 200) {
+        if (response && response.status === 200 && !response.redirected) {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         }
         return response;
       })
-      .catch(() => caches.match(event.request).then((res) => res || caches.match('/')))
+      .catch(() =>
+        caches.match(event.request).then((res) => res || new Response('', { status: 504 }))
+      )
   );
 });
 
