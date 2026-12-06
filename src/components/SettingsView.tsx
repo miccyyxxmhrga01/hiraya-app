@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { formatLongDate, formatTimeLabel } from '../lib/dateUtils';
 import { useHiraya } from '../lib/store';
+import { supabaseConfigIssue } from '../lib/supabase';
 import { LanguagePref, WeatherPreviewMode } from '../types';
 
 interface SettingsViewProps {
@@ -139,7 +140,8 @@ export function SettingsView({
           </div>
           {!isSupabaseLive ? (
             <p className="mt-2.5 text-xs text-[#5a7a99]">
-              Local storage mode active · Add Supabase keys in <code>.env</code> for live cloud sync.
+              {supabaseConfigIssue ||
+                'Add VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in Vercel Environment Variables and redeploy for live Google Sign-In.'}
             </p>
           ) : user ? (
             <div className="mt-2.5 flex items-center gap-2">
@@ -437,7 +439,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.0.3 · Full-Screen Live Sky + iOS Web Fix
+          Hiraya v1.0.4 · Real Google Auth Guard
         </p>
       </div>
     </div>

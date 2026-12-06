@@ -26,7 +26,7 @@ import {
   subscribeToWebPush,
   WebPushSubscribeStatus,
 } from './push';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { isSupabaseConfigured, supabase, supabaseConfigIssue } from './supabase';
 import { fetchLiveWeather } from './weather';
 
 const STORAGE_KEY = 'hiraya_v1_state';
@@ -95,9 +95,17 @@ function loadState(): PersistedState {
       ? hourToTimeString(rawProfile.pendingUnlockHour)
       : null;
 
+    const savedUser =
+      parsed.user &&
+      parsed.user.id !== 'local-google-demo' &&
+      parsed.user.email !== 'friend@gmail.com'
+        ? parsed.user
+        : null;
+
     return {
       ...def,
       ...parsed,
+      user: savedUser,
       profile: {
         ...def.profile,
         ...rawProfile,
@@ -1120,16 +1128,11 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
       if (error) return { error: error.message };
       return {};
     }
-    setState((prev) => ({
-      ...prev,
-      user: {
-        id: 'local-google-demo',
-        email: 'friend@gmail.com',
-        displayName: 'Google Preview',
-        provider: 'google',
-      },
-    }));
-    return {};
+    return {
+      error:
+        supabaseConfigIssue ||
+        'Google Sign-In is not connected yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel Environment Variables and redeploy.',
+    };
   }, []);
 
   const signOut = useCallback(async () => {
