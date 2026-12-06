@@ -7,7 +7,7 @@ import {
   LanguagePref,
   Quote,
   UserProfile,
-  WeatherMood,
+  WeatherPreviewMode,
   WeatherState,
 } from '../types';
 import { AiStatus, checkAiStatus, requestDailyAiQuote } from './aiQuotes';
@@ -139,8 +139,8 @@ interface HirayaContextValue {
   isGeneratingAi: boolean;
   getQuoteById: (quoteId: string) => Quote | undefined;
   weather: WeatherState;
-  weatherOverride: WeatherMood | 'auto';
-  setWeatherOverride: (mode: WeatherMood | 'auto') => void;
+  weatherOverride: WeatherPreviewMode;
+  setWeatherOverride: (mode: WeatherPreviewMode) => void;
   refreshWeather: (useGps?: boolean) => Promise<void>;
   hasPushSubscription: boolean;
   requestNotifications: () => Promise<WebPushSubscribeStatus>;
@@ -229,7 +229,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     isDay: true,
     isLive: false,
   });
-  const [weatherOverride, setWeatherOverride] = useState<WeatherMood | 'auto'>('auto');
+  const [weatherOverride, setWeatherOverride] = useState<WeatherPreviewMode>('auto');
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const attemptedAiDatesRef = useRef<Set<string>>(new Set());
   const hydratedUserRef = useRef<string | null>(null);

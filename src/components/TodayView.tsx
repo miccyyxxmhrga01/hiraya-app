@@ -1,5 +1,5 @@
 import { CSSProperties, useEffect, useState } from 'react';
-import { Heart, Share2, Sparkles, MailOpen, ArrowRight, Check, Wand2, CloudSun, CloudRain, CloudLightning, Snowflake, Sun } from 'lucide-react';
+import { Heart, Share2, Sparkles, MailOpen, ArrowRight, Check, Wand2, CloudSun, CloudRain, CloudLightning, Snowflake, Sun, Moon } from 'lucide-react';
 import {
   formatReadableDate,
   formatTimeLabel,
@@ -60,11 +60,24 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
     isMorningUnlocked
   );
 
-  const effectiveMood = weatherOverride === 'auto' ? weather.mood : weatherOverride;
-  const effectiveIsDay = weatherOverride === 'auto' ? weather.isDay : true;
+  const effectiveMood =
+    weatherOverride === 'auto'
+      ? weather.mood
+      : weatherOverride === 'night'
+      ? 'clear'
+      : weatherOverride;
+  const effectiveIsDay =
+    weatherOverride === 'auto'
+      ? weather.isDay
+      : weatherOverride === 'night'
+      ? false
+      : true;
+  const isNight = !effectiveIsDay;
   const effectiveLabel =
     weatherOverride === 'auto'
       ? weather.label
+      : weatherOverride === 'night'
+      ? 'Night sky preview'
       : weatherOverride === 'clear'
       ? 'Clear sky preview'
       : weatherOverride === 'cloudy'
@@ -95,60 +108,142 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
 
   return (
     <div className="relative isolate flex min-h-full flex-col justify-between overflow-x-clip px-5 pb-6 pt-safe">
-      {/* Real-time weather sky loop (Today page only, softly blurred & veiled so it never overpowers) */}
+      {/* Deep indigo night sky gradient base when local weather reports nighttime */}
+      {isNight && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
-          style={{ filter: 'blur(3.5px)', opacity: 0.82, transform: 'translateZ(0)' }}
-        >
+          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-1000"
+          style={{
+            background:
+              effectiveMood === 'storm' || effectiveMood === 'rain'
+                ? 'linear-gradient(180deg, #091224 0%, #13223d 52%, #1d3254 100%)'
+                : effectiveMood === 'cloudy'
+                ? 'linear-gradient(180deg, #0e1a33 0%, #1a2d52 52%, #263f6d 100%)'
+                : 'linear-gradient(180deg, #0b1630 0%, #15284e 48%, #223b6b 84%, #2d4c7f 100%)',
+          }}
+        />
+      )}
+
+      {/* Real-time weather sky loop (Today page only, softly blurred & veiled so it never overpowers) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-0 overflow-hidden"
+        style={{
+          filter: isNight ? 'blur(2.5px)' : 'blur(3.5px)',
+          opacity: isNight ? 0.92 : 0.82,
+          transform: 'translateZ(0)',
+        }}
+      >
         {/* Atmospheric tint by live weather condition */}
         <div
           className="absolute inset-0 transition-colors duration-1000"
           style={{
-            background:
-              effectiveMood === 'storm'
-                ? 'linear-gradient(180deg, rgba(84, 120, 166, 0.34) 0%, rgba(140, 178, 218, 0.22) 60%, rgba(210, 232, 250, 0.14) 100%)'
-                : effectiveMood === 'rain'
-                ? 'linear-gradient(180deg, rgba(114, 158, 206, 0.28) 0%, rgba(168, 205, 240, 0.18) 65%, transparent 100%)'
-                : effectiveMood === 'cloudy'
-                ? 'linear-gradient(180deg, rgba(165, 202, 235, 0.26) 0%, rgba(220, 238, 254, 0.18) 65%, transparent 100%)'
-                : !effectiveIsDay
-                ? 'linear-gradient(180deg, rgba(96, 134, 196, 0.26) 0%, rgba(178, 212, 248, 0.14) 65%, transparent 100%)'
-                : 'transparent',
+            background: isNight
+              ? 'transparent'
+              : effectiveMood === 'storm'
+              ? 'linear-gradient(180deg, rgba(84, 120, 166, 0.34) 0%, rgba(140, 178, 218, 0.22) 60%, rgba(210, 232, 250, 0.14) 100%)'
+              : effectiveMood === 'rain'
+              ? 'linear-gradient(180deg, rgba(114, 158, 206, 0.28) 0%, rgba(168, 205, 240, 0.18) 65%, transparent 100%)'
+              : effectiveMood === 'cloudy'
+              ? 'linear-gradient(180deg, rgba(165, 202, 235, 0.26) 0%, rgba(220, 238, 254, 0.18) 65%, transparent 100%)'
+              : 'transparent',
           }}
         />
 
-        {/* Clear sky: diffused sun halo + rotating sunbeams (or soft evening glow) */}
-        {effectiveMood === 'clear' && (
+        {/* Twinkling stars & crescent moon at night */}
+        {isNight && (
+          <>
+            {[
+              { top: '6%', left: '12%', size: 2.5, dur: '3.8s', delay: '-0.5s' },
+              { top: '9%', left: '34%', size: 3, dur: '4.6s', delay: '-2.1s' },
+              { top: '5%', left: '58%', size: 2, dur: '5.2s', delay: '-1.3s' },
+              { top: '13%', left: '72%', size: 3.5, dur: '4.1s', delay: '-3.0s' },
+              { top: '16%', left: '20%', size: 2.5, dur: '4.9s', delay: '-0.8s' },
+              { top: '19%', left: '47%', size: 2, dur: '3.6s', delay: '-2.4s' },
+              { top: '22%', left: '84%', size: 3, dur: '5.4s', delay: '-1.7s' },
+              { top: '26%', left: '9%', size: 3, dur: '4.3s', delay: '-3.2s' },
+              { top: '28%', left: '63%', size: 2.5, dur: '3.9s', delay: '-1.0s' },
+              { top: '31%', left: '31%', size: 2, dur: '5.1s', delay: '-2.8s' },
+              { top: '35%', left: '78%', size: 3.5, dur: '4.4s', delay: '-0.4s' },
+              { top: '38%', left: '16%', size: 2.5, dur: '5.5s', delay: '-2.0s' },
+              { top: '41%', left: '51%', size: 3, dur: '4.0s', delay: '-3.5s' },
+              { top: '44%', left: '91%', size: 2, dur: '4.8s', delay: '-1.5s' },
+              { top: '48%', left: '27%', size: 3, dur: '3.7s', delay: '-2.6s' },
+              { top: '51%', left: '68%', size: 2.5, dur: '5.0s', delay: '-0.9s' },
+              { top: '54%', left: '42%', size: 2, dur: '4.2s', delay: '-1.9s' },
+              { top: '56%', left: '8%', size: 3, dur: '4.7s', delay: '-3.1s' },
+            ].map((star, idx) => (
+              <span
+                key={`star-${idx}`}
+                className="sky-animated sky-star absolute rounded-full bg-[#f0f7ff]"
+                style={
+                  {
+                    top: star.top,
+                    left: star.left,
+                    width: `${star.size}px`,
+                    height: `${star.size}px`,
+                    opacity: effectiveMood === 'clear' ? 0.9 : 0.45,
+                    boxShadow: '0 0 8px rgba(224, 242, 254, 0.8)',
+                    '--star-dur': star.dur,
+                    '--star-delay': star.delay,
+                  } as CSSProperties
+                }
+              />
+            ))}
+
+            {(effectiveMood === 'clear' || effectiveMood === 'cloudy') && (
+              <>
+                <div
+                  className="sky-animated sky-sun-halo absolute -right-10 -top-10 h-56 w-56 rounded-full"
+                  style={{
+                    background:
+                      'radial-gradient(circle, rgba(226, 239, 255, 0.55) 0%, rgba(147, 197, 253, 0.2) 45%, transparent 72%)',
+                    opacity: effectiveMood === 'clear' ? 1 : 0.65,
+                  }}
+                />
+                <svg
+                  className="absolute right-6 top-6 h-16 w-16"
+                  style={{ opacity: effectiveMood === 'clear' ? 0.9 : 0.55 }}
+                  viewBox="0 0 64 64"
+                  fill="none"
+                >
+                  <path
+                    d="M42.5 11.5A21.5 21.5 0 1 0 53.8 45.2A17.2 17.2 0 0 1 42.5 11.5Z"
+                    fill="#f4f8ff"
+                  />
+                </svg>
+              </>
+            )}
+          </>
+        )}
+
+        {/* Clear daytime sky: diffused sun halo + rotating sunbeams */}
+        {!isNight && effectiveMood === 'clear' && (
           <>
             <div
               className="sky-animated sky-sun-halo absolute -right-14 -top-14 h-64 w-64 rounded-full"
               style={{
-                background: !effectiveIsDay
-                  ? 'radial-gradient(circle, rgba(241, 245, 255, 0.72) 0%, rgba(147, 197, 253, 0.25) 48%, transparent 74%)'
-                  : isOpened
+                background: isOpened
                   ? isGolden
                     ? 'radial-gradient(circle, rgba(254, 240, 138, 0.78) 0%, rgba(252, 211, 77, 0.3) 45%, transparent 72%)'
                     : 'radial-gradient(circle, rgba(255, 247, 224, 0.78) 0%, rgba(253, 224, 155, 0.26) 45%, transparent 72%)'
                   : 'radial-gradient(circle, rgba(255, 252, 240, 0.68) 0%, rgba(186, 230, 253, 0.24) 48%, transparent 72%)',
               }}
             />
-            {effectiveIsDay && (
-              <svg
-                className="sky-animated sky-sun-rays absolute -right-24 -top-24 h-80 w-80 opacity-45"
-                viewBox="0 0 240 240"
-                fill="none"
-              >
-                {Array.from({ length: 12 }).map((_, i) => (
-                  <polygon
-                    key={i}
-                    points="120,120 112,8 128,8"
-                    fill={isOpened ? 'rgba(255, 242, 188, 0.55)' : 'rgba(255, 255, 255, 0.52)'}
-                    transform={`rotate(${i * 30} 120 120)`}
-                  />
-                ))}
-              </svg>
-            )}
+            <svg
+              className="sky-animated sky-sun-rays absolute -right-24 -top-24 h-80 w-80 opacity-45"
+              viewBox="0 0 240 240"
+              fill="none"
+            >
+              {Array.from({ length: 12 }).map((_, i) => (
+                <polygon
+                  key={i}
+                  points="120,120 112,8 128,8"
+                  fill={isOpened ? 'rgba(255, 242, 188, 0.55)' : 'rgba(255, 255, 255, 0.52)'}
+                  transform={`rotate(${i * 30} 120 120)`}
+                />
+              ))}
+            </svg>
           </>
         )}
 
@@ -181,7 +276,11 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
             <path
               d="M28 52 H152 C164 52 172 44 172 34 C172 25 164 18 154 18 C151 8 140 2 128 2 C118 2 109 7 104 15 C99 10 92 7 84 7 C70 7 58 17 56 30 C44 29 34 36 32 46 C26 46 24 52 28 52 Z"
               fill={
-                effectiveMood === 'storm'
+                isNight
+                  ? effectiveMood === 'storm' || effectiveMood === 'rain'
+                    ? 'rgba(108, 136, 178, 0.28)'
+                    : 'rgba(148, 179, 222, 0.22)'
+                  : effectiveMood === 'storm'
                   ? 'rgba(222, 234, 248, 0.72)'
                   : 'rgba(255, 255, 255, 0.78)'
               }
@@ -288,7 +387,9 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
                     bottom: m.bottom,
                     width: `${m.size}px`,
                     height: `${m.size}px`,
-                    background: isOpened
+                    background: isNight
+                      ? 'rgba(224, 242, 254, 0.72)'
+                      : isOpened
                       ? 'rgba(255, 224, 130, 0.95)'
                       : 'rgba(255, 255, 255, 0.92)',
                     '--mote-dur': m.dur,
@@ -304,15 +405,23 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
       {/* Soft frosted sky veil over weather so background is dreamy and never too sharp */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-[#bfe2fc]/26 via-[#e2f1fe]/22 to-[#f4faff]/32"
+        className={`pointer-events-none absolute inset-0 z-0 transition-colors duration-1000 ${
+          isNight
+            ? 'bg-gradient-to-b from-[#0b1733]/28 via-[#15284e]/20 to-[#1f3764]/28'
+            : 'bg-gradient-to-b from-[#bfe2fc]/26 via-[#e2f1fe]/22 to-[#f4faff]/32'
+        }`}
       />
 
-      {/* Subtle sunlit horizon warmth behind frosted sky glass */}
+      {/* Subtle sunlit horizon warmth (or moonlit mist at night) behind frosted sky glass */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-1000"
         style={{
-          background: isOpened
+          background: isNight
+            ? isOpened && isGolden
+              ? 'radial-gradient(110% 70% at 50% 88%, rgba(252, 211, 77, 0.24) 0%, rgba(147, 197, 253, 0.12) 55%, transparent 100%)'
+              : 'radial-gradient(110% 70% at 50% 88%, rgba(147, 197, 253, 0.16) 0%, transparent 65%)'
+            : isOpened
             ? isGolden
               ? 'radial-gradient(110% 70% at 50% 88%, rgba(252, 211, 77, 0.4) 0%, rgba(186, 224, 255, 0.14) 55%, transparent 100%)'
               : 'radial-gradient(110% 70% at 50% 88%, rgba(254, 215, 170, 0.38) 0%, rgba(147, 197, 253, 0.12) 55%, transparent 100%)'
@@ -329,28 +438,42 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
             className="h-9 w-9 shrink-0 rounded-xl border border-white/85 shadow-sm"
           />
           <div>
-            <p className="text-xs font-semibold tracking-wider text-[#3b6188] uppercase">
+            <p
+              className={`text-xs font-semibold tracking-wider uppercase ${
+                isNight ? 'text-[#a5c8ef]' : 'text-[#3b6188]'
+              }`}
+            >
               {formatReadableDate(todayKey)}
               {simulatedDayOffset > 0 ? ` · Preview +${simulatedDayOffset}d` : ''}
             </p>
             <div className="flex items-center gap-2">
-              <h1 className="font-serif-quote text-xl font-semibold tracking-tight text-[#0f2744]">
+              <h1
+                className={`font-serif-quote text-xl font-semibold tracking-tight ${
+                  isNight ? 'text-[#f0f7ff]' : 'text-[#0f2744]'
+                }`}
+              >
                 Hiraya
               </h1>
               <button
                 type="button"
                 onClick={handleWeatherTap}
                 title="Tap to refresh weather with exact location"
-                className="pressable inline-flex items-center gap-1 rounded-full border border-white/75 bg-white/45 px-2.5 py-0.5 text-[11px] font-medium text-[#294c70] backdrop-blur-md"
+                className={`pressable inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-md ${
+                  isNight
+                    ? 'border border-white/25 bg-[#12254a]/60 text-[#e0efff]'
+                    : 'border border-white/75 bg-white/45 text-[#294c70]'
+                }`}
               >
                 {effectiveMood === 'storm' ? (
-                  <CloudLightning className="h-3 w-3 text-[#1758b0]" />
+                  <CloudLightning className={`h-3 w-3 ${isNight ? 'text-[#93c5fd]' : 'text-[#1758b0]'}`} />
                 ) : effectiveMood === 'rain' ? (
-                  <CloudRain className="h-3 w-3 text-[#1758b0]" />
+                  <CloudRain className={`h-3 w-3 ${isNight ? 'text-[#93c5fd]' : 'text-[#1758b0]'}`} />
                 ) : effectiveMood === 'snow' ? (
-                  <Snowflake className="h-3 w-3 text-[#1758b0]" />
+                  <Snowflake className={`h-3 w-3 ${isNight ? 'text-[#93c5fd]' : 'text-[#1758b0]'}`} />
                 ) : effectiveMood === 'cloudy' ? (
-                  <CloudSun className="h-3 w-3 text-[#1758b0]" />
+                  <CloudSun className={`h-3 w-3 ${isNight ? 'text-[#93c5fd]' : 'text-[#1758b0]'}`} />
+                ) : isNight ? (
+                  <Moon className="h-3 w-3 text-[#fde68a]" />
                 ) : (
                   <Sun className="h-3 w-3 text-[#d97706]" />
                 )}
@@ -446,6 +569,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
               key={todayKey}
               variant={isGolden ? 'golden' : 'daily'}
               soundEnabled={profile.soundEnabled}
+              isNight={isNight}
               onUnlock={openTodayNote}
               hint={
                 profile.languagePref === 'tl'

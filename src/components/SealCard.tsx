@@ -5,6 +5,7 @@ import { playHoldTick } from '../lib/sound';
 interface SealCardProps {
   variant?: 'daily' | 'golden' | 'letter';
   soundEnabled: boolean;
+  isNight?: boolean;
   onUnlock: () => void;
   label?: string;
   hint?: string;
@@ -16,6 +17,7 @@ const RING_CIRCUMFERENCE = 2 * Math.PI * 38; // r=38 -> ~238.76
 export function SealCard({
   variant = 'daily',
   soundEnabled,
+  isNight = false,
   onUnlock,
   label = "Press and hold to break today's seal",
   hint = 'Press & hold to open',
@@ -376,7 +378,13 @@ export function SealCard({
         </button>
       </div>
 
-      <p className="text-xs font-semibold tracking-wide text-[#35577a]">
+      <p
+        className={`text-xs font-semibold tracking-wide ${
+          isNight
+            ? 'text-[#dcebff] drop-shadow-[0_1px_6px_rgba(6,14,32,0.55)]'
+            : 'text-[#35577a]'
+        }`}
+      >
         {holding ? 'Keep holding…' : hint}
       </p>
     </div>

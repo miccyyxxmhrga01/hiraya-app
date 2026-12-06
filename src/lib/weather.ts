@@ -141,11 +141,13 @@ export async function fetchLiveWeather(useBrowserGeo = false): Promise<WeatherSt
 
     return state;
   } catch {
+    const hour = new Date().getHours();
+    const isDay = hour >= 6 && hour < 18;
     return {
       mood: 'clear',
-      label: 'Morning sky',
+      label: isDay ? 'Morning sky' : 'Night sky',
       tempC: null,
-      isDay: true,
+      isDay,
       isLive: false,
     };
   }

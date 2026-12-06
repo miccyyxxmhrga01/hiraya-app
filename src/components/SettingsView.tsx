@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { formatLongDate, formatTimeLabel } from '../lib/dateUtils';
 import { useHiraya } from '../lib/store';
-import { LanguagePref, WeatherMood } from '../types';
+import { LanguagePref, WeatherPreviewMode } from '../types';
 
 interface SettingsViewProps {
   onOpenAuth: () => void;
@@ -392,7 +392,7 @@ export function SettingsView({
                 <p className="mb-1.5 text-[11px] font-semibold text-[#476582]">
                   Preview Today&apos;s Weather Backdrop
                 </p>
-                <div className="neu-well grid grid-cols-5 gap-1 rounded-xl p-1 text-[11px] font-semibold">
+                <div className="neu-well grid grid-cols-3 gap-1.5 rounded-xl p-1.5 text-[11px] font-semibold">
                   {(
                     [
                       ['auto', 'Live'],
@@ -400,7 +400,8 @@ export function SettingsView({
                       ['cloudy', 'Cloud'],
                       ['rain', 'Rain'],
                       ['storm', 'Storm'],
-                    ] as [WeatherMood | 'auto', string][]
+                      ['night', 'Night'],
+                    ] as [WeatherPreviewMode, string][]
                   ).map(([mode, label]) => (
                     <button
                       key={mode}

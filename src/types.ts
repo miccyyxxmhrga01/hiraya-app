@@ -4,6 +4,8 @@ export type QuoteSourceType = 'proverb' | 'classic' | 'original' | 'ai';
 
 export type WeatherMood = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 
+export type WeatherPreviewMode = WeatherMood | 'auto' | 'night';
+
 export interface WeatherState {
   mood: WeatherMood;
   label: string;
