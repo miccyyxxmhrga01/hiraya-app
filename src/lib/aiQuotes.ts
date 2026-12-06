@@ -1,4 +1,13 @@
+import { Capacitor } from '@capacitor/core';
 import { Quote } from '../types';
+
+const PRODUCTION_API_BASE = 'https://hiraya-app-xi.vercel.app';
+
+function getQuoteApiUrl(): string {
+  return Capacitor.isNativePlatform()
+    ? `${PRODUCTION_API_BASE}/api/generate-quote`
+    : '/api/generate-quote';
+}
 
 export interface AiStatus {
   configured: boolean;
@@ -9,7 +18,7 @@ export interface AiStatus {
 
 export async function checkAiStatus(): Promise<AiStatus> {
   try {
-    const res = await fetch('/api/generate-quote', { method: 'GET' });
+    const res = await fetch(getQuoteApiUrl(), { method: 'GET' });
     if (!res.ok) {
       return { configured: false, provider: 'gemini', model: 'gemini-3.5-flash-lite', checked: true };
     }
@@ -35,7 +44,7 @@ export async function requestDailyAiQuote(params: {
   recentQuotes: string[];
 }): Promise<Quote | null> {
   try {
-    const res = await fetch('/api/generate-quote', {
+    const res = await fetch(getQuoteApiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(params),

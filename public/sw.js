@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hiraya-shell-v4';
+const CACHE_NAME = 'hiraya-shell-v5';
 const APP_SHELL = ['/manifest.json', '/favicon.svg', '/icon.svg', '/icon-192.png'];
 
 self.addEventListener('install', (event) => {
@@ -30,6 +30,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (
     url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/downloads/') ||
     url.searchParams.has('code') ||
     url.searchParams.has('error') ||
     url.searchParams.has('access_token')

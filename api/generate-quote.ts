@@ -10,6 +10,8 @@ interface ApiRequest {
 interface ApiResponse {
   status: (code: number) => ApiResponse;
   json: (body: unknown) => void;
+  setHeader?: (name: string, value: string) => void;
+  end?: () => void;
 }
 
 interface GeneratedQuote {
@@ -172,6 +174,15 @@ async function generateDailyQuoteWithGemini(
 }
 
 export default async function handler(req: ApiRequest, res: ApiResponse) {
+  res.setHeader?.('Access-Control-Allow-Origin', '*');
+  res.setHeader?.('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader?.('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (req.method === 'OPTIONS') {
+    res.status(204).end?.();
+    return;
+  }
+
   const apiKey = process.env.GEMINI_API_KEY || '';
   const model = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 

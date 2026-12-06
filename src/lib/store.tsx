@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
 import { QUOTES_BY_ID } from '../data/quotes';
 import {
   AuthUser,
@@ -26,6 +27,13 @@ import {
   subscribeToWebPush,
   WebPushSubscribeStatus,
 } from './push';
+import {
+  closeExternalBrowser,
+  isNativeApp,
+  openExternalOAuthUrl,
+  scheduleNativeMorningReminder,
+  sendNativeTestNotification,
+} from './nativeBridge';
 import { isSupabaseConfigured, supabase, supabaseConfigIssue } from './supabase';
 import { fetchLiveWeather } from './weather';
 
@@ -508,6 +516,51 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // Catch deep-link OAuth redirect (`hiraya://auth-callback`) inside the native Android app
+  useEffect(() => {
+    if (!isNativeApp() || !supabase) return;
+    const sb = supabase;
+    let handlePromise = CapacitorApp.addListener('appUrlOpen', async ({ url }) => {
+      if (!url || !url.startsWith('hiraya://')) return;
+      try {
+        const parsed = new URL(url);
+        const searchParams = parsed.searchParams;
+        const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+        const errMsg =
+          searchParams.get('error_description') ||
+          hashParams.get('error_description') ||
+          searchParams.get('error') ||
+          hashParams.get('error');
+
+        if (errMsg) {
+          setAuthError(errMsg);
+        } else {
+          const accessToken = hashParams.get('access_token');
+          const refreshToken = hashParams.get('refresh_token');
+          const code = searchParams.get('code');
+          if (accessToken && refreshToken) {
+            const { error } = await sb.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+            if (error) setAuthError(error.message);
+          } else if (code) {
+            const { error } = await sb.auth.exchangeCodeForSession(code);
+            if (error) setAuthError(error.message);
+          }
+        }
+      } catch {
+        setAuthError('Could not complete Google Sign-In callback.');
+      } finally {
+        await closeExternalBrowser();
+      }
+    });
+
+    return () => {
+      handlePromise.then((h) => h.remove()).catch(() => {});
+    };
+  }, []);
+
   // Optional Supabase session listener when env vars are present
   useEffect(() => {
     if (!supabase) return;
@@ -715,6 +768,10 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         };
       });
 
+      if (isNativeApp() && snapshot.profile.notificationsEnabled) {
+        scheduleNativeMorningReminder(normalized).catch(() => {});
+      }
+
       if (supabase && snapshot.user) {
         const sb = supabase;
         const uid = snapshot.user.id;
@@ -789,6 +846,27 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   }, [state.user]);
 
   const requestNotifications = useCallback(async (): Promise<WebPushSubscribeStatus> => {
+    if (isNativeApp()) {
+      const nativeRes = await scheduleNativeMorningReminder(stateRef.current.profile.unlockTime);
+      const grantedNative = nativeRes === 'scheduled';
+      setState((prev) => ({
+        ...prev,
+        profile: {
+          ...prev.profile,
+          notificationsEnabled: grantedNative
+            ? true
+            : nativeRes === 'denied'
+            ? false
+            : prev.profile.notificationsEnabled,
+        },
+      }));
+      if (grantedNative) {
+        await sendNativeTestNotification();
+        return 'subscribed';
+      }
+      return nativeRes === 'denied' ? 'denied' : 'unsupported';
+    }
+
     const res = await subscribeToWebPush();
     const granted = res.status === 'subscribed' || res.status === 'permission_only';
 
@@ -844,6 +922,9 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const sendTestPushNotification = useCallback(async (): Promise<boolean> => {
+    if (isNativeApp()) {
+      return await sendNativeTestNotification();
+    }
     const sub = stateRef.current.pushSubscription;
     if (sub) {
       const sent = await sendServerTestPush(sub);
@@ -1118,6 +1199,22 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = useCallback(async (): Promise<{ error?: string }> => {
     setAuthError(null);
     if (supabase) {
+      if (isNativeApp()) {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: {
+            redirectTo: 'hiraya://auth-callback',
+            skipBrowserRedirect: true,
+            queryParams: { prompt: 'select_account' },
+          },
+        });
+        if (error) return { error: error.message };
+        if (data?.url) {
+          await openExternalOAuthUrl(data.url);
+        }
+        return {};
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {

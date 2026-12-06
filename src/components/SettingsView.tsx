@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   Bell,
   ChevronDown,
+  Download,
   FlaskConical,
   LogOut,
   Smartphone,
@@ -11,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { formatLongDate, formatTimeLabel } from '../lib/dateUtils';
+import { isNativeApp } from '../lib/nativeBridge';
 import { useHiraya } from '../lib/store';
 import { supabaseConfigIssue } from '../lib/supabase';
 import { LanguagePref, WeatherPreviewMode } from '../types';
@@ -48,6 +50,7 @@ export function SettingsView({
   } = useHiraya();
 
   const [showIosGuide, setShowIosGuide] = useState(false);
+  const [showAndroidGuide, setShowAndroidGuide] = useState(false);
   const [showLab, setShowLab] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [timeDraft, setTimeDraft] = useState(profile.pendingUnlockTime ?? profile.unlockTime);
@@ -288,46 +291,103 @@ export function SettingsView({
           </div>
         </section>
 
-        {/* iPhone Add to Home Screen Guide */}
-        <section className="glass-panel rounded-3xl p-4">
-          <button
-            type="button"
-            onClick={() => setShowIosGuide((v) => !v)}
-            className="flex w-full items-center justify-between text-left"
-          >
-            <div className="flex items-center gap-3">
-              <Smartphone className="h-4 w-4 text-[#1758b0]" />
-              <div>
-                <p className="text-sm font-semibold text-[#0f2744]">
-                  Install on iPhone (2 steps)
-                </p>
-                <p className="text-xs text-[#476582]">
-                  No App Store needed — full screen &amp; push ready
-                </p>
+        {/* Download Android App (.apk) — shown on web browsers */}
+        {!isNativeApp() && (
+          <section className="glass-panel rounded-3xl p-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="neu-well flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1758b0]">
+                  <Download className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-[#0f2744]">
+                    Download Android App (.apk)
+                  </p>
+                  <p className="text-xs text-[#476582]">
+                    Exact 1:1 native Android app · Direct install
+                  </p>
+                </div>
               </div>
+              <a
+                href="/downloads/hiraya-android.apk"
+                download="Hiraya.apk"
+                className="neu-btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>Download APK</span>
+              </a>
             </div>
-            <ChevronDown
-              className={`h-4 w-4 text-[#476582] transition-transform ${
-                showIosGuide ? 'rotate-180' : ''
-              }`}
-            />
-          </button>
 
-          {showIosGuide && (
-            <ol className="soft-enter mt-3 space-y-2 border-t border-white/70 pt-3 text-xs leading-relaxed text-[#294c70]">
-              <li>
-                <span className="font-semibold text-[#14509e]">1.</span> Open Hiraya in{' '}
-                <strong>Safari</strong> on your iPhone and tap the{' '}
-                <strong>Share</strong> button at the bottom.
-              </li>
-              <li>
-                <span className="font-semibold text-[#14509e]">2.</span> Scroll down and tap{' '}
-                <strong>Add to Home Screen</strong>, then open Hiraya from your Home Screen and tap{' '}
-                <strong>Enable</strong> on Morning Reminder above.
-              </li>
-            </ol>
-          )}
-        </section>
+            <button
+              type="button"
+              onClick={() => setShowAndroidGuide((v) => !v)}
+              className="mt-3 flex w-full items-center justify-between border-t border-white/70 pt-2.5 text-left text-xs font-medium text-[#1758b0]"
+            >
+              <span>How to install on Android (2 steps)</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${
+                  showAndroidGuide ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showAndroidGuide && (
+              <ol className="soft-enter mt-2.5 space-y-1.5 text-xs leading-relaxed text-[#294c70]">
+                <li>
+                  <span className="font-semibold text-[#14509e]">1.</span> Tap{' '}
+                  <strong>Download APK</strong> above to save <code>Hiraya.apk</code> to your phone.
+                </li>
+                <li>
+                  <span className="font-semibold text-[#14509e]">2.</span> Open the downloaded file
+                  and tap <strong>Install</strong> (allow your browser to install apps if prompted).
+                </li>
+              </ol>
+            )}
+          </section>
+        )}
+
+        {/* iPhone Add to Home Screen Guide (hidden inside Android native app) */}
+        {!isNativeApp() && (
+          <section className="glass-panel rounded-3xl p-4">
+            <button
+              type="button"
+              onClick={() => setShowIosGuide((v) => !v)}
+              className="flex w-full items-center justify-between text-left"
+            >
+              <div className="flex items-center gap-3">
+                <Smartphone className="h-4 w-4 text-[#1758b0]" />
+                <div>
+                  <p className="text-sm font-semibold text-[#0f2744]">
+                    Install on iPhone (2 steps)
+                  </p>
+                  <p className="text-xs text-[#476582]">
+                    No App Store needed — full screen &amp; push ready
+                  </p>
+                </div>
+              </div>
+              <ChevronDown
+                className={`h-4 w-4 text-[#476582] transition-transform ${
+                  showIosGuide ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {showIosGuide && (
+              <ol className="soft-enter mt-3 space-y-2 border-t border-white/70 pt-3 text-xs leading-relaxed text-[#294c70]">
+                <li>
+                  <span className="font-semibold text-[#14509e]">1.</span> Open Hiraya in{' '}
+                  <strong>Safari</strong> on your iPhone and tap the{' '}
+                  <strong>Share</strong> button at the bottom.
+                </li>
+                <li>
+                  <span className="font-semibold text-[#14509e]">2.</span> Scroll down and tap{' '}
+                  <strong>Add to Home Screen</strong>, then open Hiraya from your Home Screen and tap{' '}
+                  <strong>Enable</strong> on Morning Reminder above.
+                </li>
+              </ol>
+            )}
+          </section>
+        )}
 
         {/* Preview Lab for testing */}
         <section className="glass-panel rounded-3xl p-4">
@@ -439,7 +499,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.0.5 · Real-Time Night &amp; Weather Share Cards
+          Hiraya v1.1.0 · Web + Android App
         </p>
       </div>
     </div>

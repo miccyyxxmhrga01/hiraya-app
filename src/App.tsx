@@ -1,11 +1,12 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { BookMarked, Mail, Settings, Sun } from 'lucide-react';
+import { BookMarked, Download, Mail, Settings, Sun, X } from 'lucide-react';
 import { NotFoundView } from './components/NotFoundView';
 import { OfflineBanner } from './components/OfflineBanner';
 import { TabSkeleton } from './components/SkeletonView';
 import { SplashScreen } from './components/SplashScreen';
 import { TodayView } from './components/TodayView';
 import { WeatherSkyBackdrop, resolveEffectiveWeather } from './components/WeatherSkyBackdrop';
+import { isAndroidWebBrowser, syncStatusBarForSky } from './lib/nativeBridge';
 import { HirayaProvider, useHiraya } from './lib/store';
 import { AppTab } from './types';
 
@@ -42,6 +43,13 @@ function HirayaShell() {
   const [tab, setTab] = useState<AppTab>(initialRoute.tab ?? 'today');
   const [isNotFound, setIsNotFound] = useState<boolean>(initialRoute.isNotFound);
   const [authOpen, setAuthOpen] = useState(false);
+  const [apkBannerDismissed, setApkBannerDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('hiraya_apk_banner_dismissed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const scrollPaneRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -97,6 +105,10 @@ function HirayaShell() {
   const isTodayActive = !isNotFound && tab === 'today';
   const isTodayNight =
     isTodayActive && resolveEffectiveWeather(weather, weatherOverride).isNight;
+
+  useEffect(() => {
+    syncStatusBarForSky(isTodayNight);
+  }, [isTodayNight]);
 
   return (
     <div
@@ -166,6 +178,48 @@ function HirayaShell() {
 
         <div className="relative z-20 shrink-0">
           <OfflineBanner />
+          {isAndroidWebBrowser() && !apkBannerDismissed && (
+            <div className="soft-enter px-4 pt-2">
+              <div className="glass-panel flex items-center justify-between gap-2.5 rounded-2xl px-3.5 py-2 text-left">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <img src="/icon.svg" alt="" className="h-7 w-7 shrink-0 rounded-lg" />
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-[#0f2744]">
+                      Get the Hiraya Android App
+                    </p>
+                    <p className="truncate text-[11px] text-[#476582]">
+                      Full screen · Native morning reminders
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <a
+                    href="/downloads/hiraya-android.apk"
+                    download="Hiraya.apk"
+                    className="neu-btn-primary inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-[11px] font-semibold"
+                  >
+                    <Download className="h-3 w-3" />
+                    <span>Install APK</span>
+                  </a>
+                  <button
+                    type="button"
+                    aria-label="Dismiss Android app banner"
+                    onClick={() => {
+                      setApkBannerDismissed(true);
+                      try {
+                        sessionStorage.setItem('hiraya_apk_banner_dismissed', '1');
+                      } catch {
+                        // ignore storage errors
+                      }
+                    }}
+                    className="neu-icon-btn rounded-full p-1 text-[#476582]"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Main scrollable content area with smooth tab enter transition */}

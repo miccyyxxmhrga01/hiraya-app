@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Download, Share2, X } from 'lucide-react';
 import { LanguagePref, Quote } from '../types';
 import { formatLongDate } from '../lib/dateUtils';
+import { isNativeApp, sharePngNatively } from '../lib/nativeBridge';
 import { useHiraya } from '../lib/store';
 import { resolveEffectiveWeather } from './WeatherSkyBackdrop';
 
@@ -663,15 +664,21 @@ export function ShareCardModal({
 
   const handleNativeShare = async () => {
     if (!dataUrl) return;
+    const shareText =
+      cardLang === 'both'
+        ? `“${quote.textEn}”\n“${quote.textTl}”`
+        : `“${cardLang === 'tl' ? quote.textTl : quote.textEn}”`;
+    const filename = `hiraya-${dateKey}-${cardLang}.png`;
+
+    if (isNativeApp()) {
+      await sharePngNatively(dataUrl, filename, shareText);
+      return;
+    }
+
     try {
       const blob = await getPngBlob();
-      const shareText =
-        cardLang === 'both'
-          ? `“${quote.textEn}”\n“${quote.textTl}”`
-          : `“${cardLang === 'tl' ? quote.textTl : quote.textEn}”`;
-
       if (blob) {
-        const file = new File([blob], `hiraya-${dateKey}-${cardLang}.png`, { type: 'image/png' });
+        const file = new File([blob], filename, { type: 'image/png' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
           await navigator.share({
             files: [file],
@@ -698,6 +705,10 @@ export function ShareCardModal({
 
   const handleDownload = async () => {
     if (!dataUrl) return;
+    if (isNativeApp()) {
+      await handleNativeShare();
+      return;
+    }
     // On iOS Safari, <a download> on data/blob URLs rarely saves to Photos; the native Share Sheet provides "Save Image".
     if (isIOSDevice && typeof navigator.share === 'function') {
       await handleNativeShare();
@@ -802,7 +813,11 @@ export function ShareCardModal({
         </div>
 
         <p className="mt-2.5 text-center text-[11px] leading-snug text-[#476582]">
-          On iPhone: tap <strong>Share → Save Image</strong>, or press &amp; hold the card above to save to Photos.
+          {isNativeApp() ? (
+            <>Tap <strong>Share</strong> or <strong>Save PNG</strong> to save to your phone or post directly to Stories.</>
+          ) : (
+            <>On iPhone: tap <strong>Share → Save Image</strong>, or press &amp; hold the card above to save to Photos.</>
+          )}
         </p>
       </div>
     </div>
