@@ -669,19 +669,84 @@ a,
 }
 
 /* Splash & Glassmorphism Skeleton Shimmer */
-@keyframes splashEnter {
+@keyframes splashIconEnter {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.92);
+    transform: translate3d(0, 14px, 0) scale(0.92);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
-.splash-enter {
-  animation: splashEnter 460ms var(--ease-out) forwards;
+@keyframes splashTextEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes splashHaloPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splashProgressBar {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.splash-icon-enter {
+  animation: splashIconEnter 560ms var(--ease-out) both;
+  will-change: transform, opacity;
+}
+
+.splash-text-enter {
+  animation: splashTextEnter 480ms var(--ease-out) both;
+  will-change: transform, opacity;
+}
+
+.splash-halo-pulse {
+  animation: splashHaloPulse 2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.splash-progress-bar {
+  transform-origin: left center;
+  animation: splashProgressBar 1480ms var(--ease-out) forwards;
+  will-change: transform;
+}
+
+.splash-overlay {
+  transition: opacity 480ms var(--ease-out), transform 480ms var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.splash-overlay-exit {
+  opacity: 0;
+  transform: scale(1.03);
+  pointer-events: none;
+}
+
+.app-shell-reveal {
+  transition: opacity 460ms var(--ease-out), transform 460ms var(--ease-out);
+  will-change: opacity, transform;
 }
 
 @keyframes glassShimmer {
@@ -709,8 +774,17 @@ a,
   .soft-enter,
   .modal-enter,
   .tab-view-enter,
-  .splash-enter {
+  .splash-icon-enter,
+  .splash-text-enter {
     animation: simpleFade 200ms ease forwards;
+  }
+  .splash-halo-pulse,
+  .splash-progress-bar {
+    animation: none !important;
+  }
+  .splash-overlay-exit,
+  .app-shell-reveal {
+    transform: none !important;
   }
   .glass-skeleton {
     animation: none;

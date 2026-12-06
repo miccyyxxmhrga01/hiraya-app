@@ -43,6 +43,7 @@ function HirayaShell() {
   const [tab, setTab] = useState<AppTab>(initialRoute.tab ?? 'today');
   const [isNotFound, setIsNotFound] = useState<boolean>(initialRoute.isNotFound);
   const [authOpen, setAuthOpen] = useState(false);
+  const [splashExiting, setSplashExiting] = useState(false);
   const [apkBannerDismissed, setApkBannerDismissed] = useState<boolean>(() => {
     try {
       return sessionStorage.getItem('hiraya_apk_banner_dismissed') === '1';
@@ -118,7 +119,7 @@ function HirayaShell() {
           : 'from-[#a9d8fb] via-[#cde8fe] to-[#eff7ff] text-[#0f2744]'
       }`}
     >
-      <SplashScreen />
+      <SplashScreen isNight={isTodayNight} onStartExit={() => setSplashExiting(true)} />
 
       {/* Desktop atmospheric sky clouds & sunlit glow */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 overflow-hidden">
@@ -150,7 +151,9 @@ function HirayaShell() {
 
       {/* App Shell (edge-to-edge on mobile, floating frosted phone frame on desktop) */}
       <div
-        className={`h-app-screen sm:h-app-frame relative z-10 flex w-full max-w-md flex-col overflow-hidden bg-gradient-to-b sm:max-h-[860px] sm:rounded-[36px] sm:border sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)] ${
+        className={`h-app-screen sm:h-app-frame app-shell-reveal relative z-10 flex w-full max-w-md flex-col overflow-hidden bg-gradient-to-b sm:max-h-[860px] sm:rounded-[36px] sm:border sm:shadow-[0_32px_80px_-24px_rgba(14,68,125,0.28)] ${
+          splashExiting ? 'opacity-100 scale-100' : 'opacity-90 scale-[0.985]'
+        } ${
           isTodayNight
             ? 'today-night from-[#081228] via-[#13264c] to-[#1f3a6b] sm:border-white/25'
             : 'from-[#bfe2fc] via-[#dcf0fe] to-[#f4faff] sm:border-white/85'
