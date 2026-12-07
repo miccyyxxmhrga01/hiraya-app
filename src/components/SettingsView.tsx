@@ -499,7 +499,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.1.1 · 2s Animated Splash + Android APK
+          Hiraya v1.1.2 · Glass Nav + Story Share
         </p>
       </div>
     </div>

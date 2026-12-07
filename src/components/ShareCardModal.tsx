@@ -1,8 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Share2, X } from 'lucide-react';
 import { LanguagePref, Quote } from '../types';
 import { formatLongDate } from '../lib/dateUtils';
-import { isNativeApp, sharePngNatively } from '../lib/nativeBridge';
+import {
+  InstalledSocialApps,
+  SocialAppId,
+  detectInstalledSocialApps,
+  isNativeApp,
+  sharePngNatively,
+  sharePngToSocialApp,
+} from '../lib/nativeBridge';
 import { useHiraya } from '../lib/store';
 import { resolveEffectiveWeather } from './WeatherSkyBackdrop';
 
@@ -259,9 +267,24 @@ export function ShareCardModal({
   const [cardBlob, setCardBlob] = useState<Blob | null>(null);
   const [renderError, setRenderError] = useState<string>('');
   const [cardLang, setCardLang] = useState<LanguagePref>(lang);
+  const [socialApps, setSocialApps] = useState<InstalledSocialApps>({
+    instagram: false,
+    tiktok: false,
+    facebook: false,
+  });
+  const [showSocialPicker, setShowSocialPicker] = useState(false);
 
   useEffect(() => {
     setCardLang(lang);
+    setShowSocialPicker(false);
+    if (!open) return;
+    let active = true;
+    detectInstalledSocialApps().then((detected) => {
+      if (active) setSocialApps(detected);
+    });
+    return () => {
+      active = false;
+    };
   }, [lang, open]);
 
   useEffect(() => {
@@ -703,6 +726,35 @@ export function ShareCardModal({
     await triggerBlobDownload();
   };
 
+  const detectedSocialList: { id: SocialAppId; label: string }[] = [
+    ...(socialApps.instagram ? [{ id: 'instagram' as SocialAppId, label: 'IG Story' }] : []),
+    ...(socialApps.facebook ? [{ id: 'facebook' as SocialAppId, label: 'FB Story' }] : []),
+    ...(socialApps.tiktok ? [{ id: 'tiktok' as SocialAppId, label: 'TikTok' }] : []),
+  ];
+
+  const handleShareButtonTap = async () => {
+    if (!dataUrl) return;
+    if (detectedSocialList.length > 0) {
+      setShowSocialPicker((prev) => !prev);
+      return;
+    }
+    await handleNativeShare();
+  };
+
+  const handleShareToSocial = async (app: SocialAppId) => {
+    if (!dataUrl) return;
+    const shareText =
+      cardLang === 'both'
+        ? `“${quote.textEn}”\n“${quote.textTl}”`
+        : `“${cardLang === 'tl' ? quote.textTl : quote.textEn}”`;
+    const filename = `hiraya-${dateKey}-${cardLang}.png`;
+    if (isNativeApp()) {
+      await sharePngToSocialApp(app, dataUrl, filename, shareText);
+      return;
+    }
+    await handleNativeShare();
+  };
+
   const handleDownload = async () => {
     if (!dataUrl) return;
     if (isNativeApp()) {
@@ -717,14 +769,14 @@ export function ShareCardModal({
     await triggerBlobDownload();
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f2744]/30 backdrop-blur-md sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-[#0f2744]/35 backdrop-blur-md sm:items-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Share story card"
     >
-      <div className="glass-modal modal-enter pb-sheet-safe w-full max-w-sm rounded-t-3xl p-5 text-[#0f2744] sm:rounded-3xl">
+      <div className="glass-modal modal-enter pb-sheet-safe max-h-[92vh] w-full max-w-sm overflow-y-auto rounded-t-3xl p-5 text-[#0f2744] sm:rounded-3xl">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <img src="/icon.svg" alt="" className="h-6 w-6 rounded-lg" />
@@ -804,7 +856,7 @@ export function ShareCardModal({
           <button
             type="button"
             disabled={!dataUrl}
-            onClick={handleNativeShare}
+            onClick={handleShareButtonTap}
             className="neu-btn-primary flex items-center justify-center gap-2 rounded-xl py-3 text-sm font-semibold disabled:opacity-60"
           >
             <Share2 className="h-4 w-4" />
@@ -812,14 +864,67 @@ export function ShareCardModal({
           </button>
         </div>
 
+        {/* Detected social app quick targets (only rendered when apps are detected) */}
+        {showSocialPicker && detectedSocialList.length > 0 && (
+          <div className="glass-panel soft-enter mt-3 rounded-2xl p-3">
+            <p className="mb-2 text-center text-[11px] font-semibold tracking-wide text-[#3b6188] uppercase">
+              Share to installed app
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {detectedSocialList.map((app) => (
+                <button
+                  key={app.id}
+                  type="button"
+                  onClick={() => handleShareToSocial(app.id)}
+                  className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#0f2744]"
+                >
+                  {app.id === 'instagram' && (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-gradient-to-tr from-[#f59e0b] via-[#ec4899] to-[#8b5cf6] text-white">
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                        <rect x="3" y="3" width="18" height="18" rx="5" />
+                        <circle cx="12" cy="12" r="4" />
+                        <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+                      </svg>
+                    </span>
+                  )}
+                  {app.id === 'tiktok' && (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#0f172a] text-white">
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M16.5 3c.5 2.2 2 3.8 4 4.3v3c-1.5 0-3-.5-4-1.3v6.2a5.5 5.5 0 1 1-5-5.5v3a2.5 2.5 0 1 0 2 2.4V3h3Z" />
+                      </svg>
+                    </span>
+                  )}
+                  {app.id === 'facebook' && (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-[#1877f2] text-white">
+                      <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M14 13.5h2.5l1-4H14v-2c0-1 .3-2 2-2h1.5V2.1C17.2 2 16 2 14.8 2c-2.7 0-4.8 1.6-4.8 4.7v2.8H7v4h3V22h4v-8.5Z" />
+                      </svg>
+                    </span>
+                  )}
+                  <span>{app.label}</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleNativeShare}
+                className="neu-btn inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-[#1758b0]"
+              >
+                <Share2 className="h-3.5 w-3.5" />
+                <span>More</span>
+              </button>
+            </div>
+          </div>
+        )}
+
         <p className="mt-2.5 text-center text-[11px] leading-snug text-[#476582]">
           {isNativeApp() ? (
-            <>Tap <strong>Share</strong> or <strong>Save PNG</strong> to save to your phone or post directly to Stories.</>
+            <>Tap <strong>Share</strong> or <strong>Save PNG</strong> to save or post directly to your Story.</>
           ) : (
             <>On iPhone: tap <strong>Share → Save Image</strong>, or press &amp; hold the card above to save to Photos.</>
           )}
         </p>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

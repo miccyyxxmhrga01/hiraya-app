@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
 import { Directory, Filesystem } from '@capacitor/filesystem';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -7,6 +7,25 @@ import { StatusBar, Style } from '@capacitor/status-bar';
 
 const DAILY_REMINDER_ID = 7001;
 const TEST_REMINDER_ID = 7002;
+
+export type SocialAppId = 'instagram' | 'tiktok' | 'facebook';
+
+export interface InstalledSocialApps {
+  instagram: boolean;
+  tiktok: boolean;
+  facebook: boolean;
+}
+
+interface SocialSharePluginInterface {
+  getInstalledSocialApps(): Promise<InstalledSocialApps>;
+  shareImageToApp(options: {
+    app: SocialAppId;
+    filePath: string;
+    text?: string;
+  }): Promise<void>;
+}
+
+const SocialShare = registerPlugin<SocialSharePluginInterface>('SocialShare');
 
 export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform();
@@ -117,6 +136,49 @@ export async function sharePngNatively(
     return true;
   } catch {
     return false;
+  }
+}
+
+export async function detectInstalledSocialApps(): Promise<InstalledSocialApps> {
+  if (!Capacitor.isNativePlatform()) {
+    // Allow explicit URL preview flag for visual inspection; regular web browsers cannot query installed apps
+    if (
+      typeof window !== 'undefined' &&
+      new URLSearchParams(window.location.search).get('previewSocial') === '1'
+    ) {
+      return { instagram: true, tiktok: true, facebook: true };
+    }
+    return { instagram: false, tiktok: false, facebook: false };
+  }
+  try {
+    return await SocialShare.getInstalledSocialApps();
+  } catch {
+    return { instagram: false, tiktok: false, facebook: false };
+  }
+}
+
+export async function sharePngToSocialApp(
+  app: SocialAppId,
+  dataUrl: string,
+  filename: string,
+  shareText: string
+): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+    const saved = await Filesystem.writeFile({
+      path: filename,
+      data: base64Data,
+      directory: Directory.Cache,
+    });
+    await SocialShare.shareImageToApp({
+      app,
+      filePath: saved.uri,
+      text: shareText,
+    });
+    return true;
+  } catch {
+    return sharePngNatively(dataUrl, filename, shareText);
   }
 }
 

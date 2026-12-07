@@ -252,12 +252,12 @@ function HirayaShell() {
           )}
         </div>
 
-        {/* Frosted sky-blue glass bottom tab bar with neumorphic active pill */}
+        {/* Floating Glassmorphism dock with tactile Neumorphism selected pill */}
         <nav
           aria-label="Primary navigation"
-          className="glass-nav pb-safe relative z-10 shrink-0"
+          className="pb-safe relative z-10 shrink-0 px-3.5 pt-2"
         >
-          <div className="grid grid-cols-4 gap-1.5 px-3 pt-2">
+          <div className="glass-nav-dock grid grid-cols-4 gap-1.5 p-1.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = !isNotFound && tab === item.id;
@@ -267,14 +267,14 @@ function HirayaShell() {
                   type="button"
                   onClick={() => navigateTab(item.id)}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex flex-col items-center justify-center gap-1 rounded-2xl py-2 text-xs font-semibold ${
+                  className={`relative flex flex-col items-center justify-center gap-1 py-2 text-xs font-semibold transition-colors duration-150 ${
                     active
                       ? isTodayNight
-                        ? 'neu-btn-active text-[#e8f2ff]'
-                        : 'neu-btn-active text-[#14509e]'
+                        ? 'nav-pill-neu text-[#eef6ff]'
+                        : 'nav-pill-neu text-[#14509e]'
                       : isTodayNight
-                      ? 'pressable text-[#9ab8db]'
-                      : 'pressable text-[#577593]'
+                      ? 'pressable rounded-[20px] text-[#9ab8db]'
+                      : 'pressable rounded-[20px] text-[#4d6e8f]'
                   }`}
                 >
                   <div className="relative">
