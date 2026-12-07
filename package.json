@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
-    "android:sync": "npm run build && npx cap sync android"
+    "android:sync": "npm run build && npx cap sync android && node -e \"require('fs').rmSync('android/app/src/main/assets/public/downloads',{recursive:true,force:true})\""
   },
   "dependencies": {
     "@capacitor/android": "^7.6.11",
