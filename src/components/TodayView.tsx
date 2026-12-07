@@ -1,14 +1,48 @@
 import { useEffect, useState } from 'react';
-import { Heart, Share2, Sparkles, MailOpen, ArrowRight, Check, Wand2, CloudSun, CloudRain, CloudLightning, Snowflake, Sun, Moon } from 'lucide-react';
+import {
+  ArrowRight,
+  Check,
+  Cloud,
+  CloudLightning,
+  CloudRain,
+  CloudSun,
+  Heart,
+  HeartCrack,
+  MailOpen,
+  Moon,
+  Share2,
+  Snowflake,
+  Sparkles,
+  Sun,
+  Wand2,
+} from 'lucide-react';
 import {
   formatReadableDate,
   formatTimeLabel,
   getCountdownParts,
 } from '../lib/dateUtils';
+import { SADNESS_SCALE, SadnessIconName } from '../lib/moods';
 import { useHiraya } from '../lib/store';
+import { DiamondIcon } from './DiamondIcon';
 import { SealCard } from './SealCard';
 import { ShareCardModal } from './ShareCardModal';
 import { resolveEffectiveWeather } from './WeatherSkyBackdrop';
+
+function renderSadnessGlyph(iconName: SadnessIconName, className: string, color?: string) {
+  const style = color ? { color } : undefined;
+  switch (iconName) {
+    case 'sun':
+      return <Sun className={className} style={style} />;
+    case 'cloud-sun':
+      return <CloudSun className={className} style={style} />;
+    case 'cloud':
+      return <Cloud className={className} style={style} />;
+    case 'cloud-rain':
+      return <CloudRain className={className} style={style} />;
+    case 'heart-crack':
+      return <HeartCrack className={className} style={style} />;
+  }
+}
 
 interface TodayViewProps {
   onOpenAuth: () => void;
@@ -24,6 +58,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
     isMorningUnlocked,
     todayQuote,
     todayIsGolden,
+    todayIsDiamond,
     todayUnlock,
     readyLetters,
     activeCardLang,
@@ -35,6 +70,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
     openTodayNote,
     toggleFavorite,
     saveReflection,
+    saveSadnessLevel,
   } = useHiraya();
 
   const [now, setNow] = useState<Date>(() => new Date());
@@ -53,7 +89,11 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
   }, []);
 
   const isOpened = Boolean(todayUnlock);
-  const isGolden = todayUnlock ? todayUnlock.isGolden : todayIsGolden;
+  const isDiamond = todayUnlock ? Boolean(todayUnlock.isDiamond) : todayIsDiamond;
+  const isGolden = !isDiamond && (todayUnlock ? todayUnlock.isGolden : todayIsGolden);
+  const noteLineCount = reflectionDraft
+    ? reflectionDraft.split(/\r?\n/).length
+    : 0;
 
   const countdown = getCountdownParts(
     now,
@@ -224,7 +264,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
           <div className="flex flex-col items-center gap-3">
             <SealCard
               key={todayKey}
-              variant={isGolden ? 'golden' : 'daily'}
+              variant={isDiamond ? 'diamond' : isGolden ? 'golden' : 'daily'}
               soundEnabled={profile.soundEnabled}
               isNight={isNight}
               onUnlock={openTodayNote}
@@ -246,13 +286,41 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
             {/* Frosted Sky Glass Quote Card */}
             <div
               className={`rounded-3xl p-6 ${
-                isGolden ? 'glass-panel-gold' : 'glass-panel'
+                isDiamond
+                  ? 'glass-panel-diamond'
+                  : isGolden
+                  ? 'glass-panel-gold'
+                  : 'glass-panel'
               }`}
             >
+              {isDiamond && (
+                <>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="pointer-events-none absolute top-4 left-4 h-4 w-4 text-white/90"
+                    fill="currentColor"
+                  >
+                    <path d="M12 2L13.8 8.2L20 10L13.8 11.8L12 18L10.2 11.8L4 10L10.2 8.2Z" />
+                  </svg>
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    className="pointer-events-none absolute right-4 bottom-4 h-3.5 w-3.5 text-[#7dd3fc]/90"
+                    fill="currentColor"
+                  >
+                    <path d="M12 2L13.8 8.2L20 10L13.8 11.8L12 18L10.2 11.8L4 10L10.2 8.2Z" />
+                  </svg>
+                  <div className="diamond-badge-pill soft-enter mb-4 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold text-[#0c4a6e]">
+                    <DiamondIcon className="h-4 w-4" />
+                    <span>Monthly Diamond Note · Rare Prism Light</span>
+                  </div>
+                </>
+              )}
               {isGolden && (
                 <div className="soft-enter mb-4 inline-flex items-center gap-1.5 rounded-full border border-[#eab308]/45 bg-[#fef3c7]/80 px-3 py-1 text-xs font-semibold text-[#92580a]">
                   <Sparkles className="h-3.5 w-3.5 text-[#d97706]" />
-                  <span>Golden Note · Rare Morning Light</span>
+                  <span>Weekly Golden Note · Sunday Light</span>
                 </div>
               )}
 
@@ -304,39 +372,107 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
               </div>
             </div>
 
-            {/* Optional 1-line reflection */}
+            {/* Daily Sadness / Heaviness Rating -> Synced to Calendar */}
             <div className="glass-panel soft-enter rounded-2xl p-3.5 text-left">
-              <label
-                htmlFor="daily-reflection"
-                className="block text-xs font-semibold text-[#294c70]"
-              >
-                {activeCardLang === 'tl'
-                  ? 'Isang maikling pagninilay para ngayong araw'
-                  : 'One line to carry with you today'}
-              </label>
-              <div className="mt-2 flex items-center gap-2">
-                <input
-                  id="daily-reflection"
-                  type="text"
-                  maxLength={140}
-                  value={reflectionDraft}
-                  onChange={(e) => setReflectionDraft(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') handleSaveReflection();
-                  }}
-                  placeholder={
-                    activeCardLang === 'tl'
-                      ? 'Ano ang dadalhin mo mula rito?'
-                      : 'How will you carry this today?'
-                  }
-                  className="glass-input min-w-0 flex-1 rounded-xl px-3.5 py-2.5 text-[#0f2744] placeholder:text-[#6584a3] focus:border-[#2b7de0]/50 focus:outline-none"
-                />
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-[#294c70]">
+                  {activeCardLang === 'tl'
+                    ? 'Gaano kalungkot o kabigat ang araw mo?'
+                    : 'How heavy or sad does today feel?'}
+                </p>
+                <span className="text-[11px] font-medium text-[#5a7a99]">
+                  {todayUnlock?.sadnessLevel ? 'Saved on Calendar' : 'Shows on Calendar'}
+                </span>
+              </div>
+
+              <div className="mt-2.5 grid grid-cols-5 gap-1.5">
+                {SADNESS_SCALE.map((item) => {
+                  const selected = todayUnlock?.sadnessLevel === item.level;
+                  return (
+                    <button
+                      key={item.level}
+                      type="button"
+                      onClick={() => saveSadnessLevel(todayKey, item.level)}
+                      style={
+                        selected
+                          ? {
+                              backgroundColor: item.softBg,
+                              borderColor: `${item.color}66`,
+                            }
+                          : undefined
+                      }
+                      className={`flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center transition-all ${
+                        selected
+                          ? 'neu-btn-active border'
+                          : 'neu-btn text-[#476582]'
+                      }`}
+                    >
+                      {renderSadnessGlyph(item.iconName, 'h-4 w-4', item.color)}
+                      <span
+                        className="text-[10px] leading-tight font-semibold"
+                        style={{ color: selected ? item.color : '#476582' }}
+                      >
+                        {activeCardLang === 'tl' ? item.labelTl : item.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Multi-line daily note */}
+            <div className="glass-panel soft-enter rounded-2xl p-3.5 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="daily-reflection"
+                  className="block text-xs font-semibold text-[#294c70]"
+                >
+                  {activeCardLang === 'tl'
+                    ? 'Ang iyong tala para ngayong araw'
+                    : 'Your note for today'}
+                </label>
+                {noteLineCount > 1 && (
+                  <span className="text-[11px] font-medium tabular-nums text-[#5a7a99]">
+                    {noteLineCount} lines
+                  </span>
+                )}
+              </div>
+
+              <textarea
+                id="daily-reflection"
+                rows={3}
+                maxLength={4000}
+                value={reflectionDraft}
+                onChange={(e) => {
+                  setReflectionDraft(e.target.value);
+                  e.currentTarget.style.height = 'auto';
+                  e.currentTarget.style.height = `${Math.min(220, Math.max(82, e.currentTarget.scrollHeight))}px`;
+                }}
+                placeholder={
+                  activeCardLang === 'tl'
+                    ? 'Isulat ang lahat ng gusto mong dalhin ngayong araw…'
+                    : 'Write as many lines as you want to carry today…'
+                }
+                className="glass-input mt-2 min-h-[82px] w-full resize-none rounded-xl px-3.5 py-2.5 text-sm leading-relaxed text-[#0f2744] placeholder:text-[#6584a3] focus:border-[#2b7de0]/50 focus:outline-none"
+              />
+
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-[#5a7a99]">
+                  Press Enter to add another line
+                </span>
                 <button
                   type="button"
                   onClick={handleSaveReflection}
-                  className="neu-btn shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[#14509e]"
+                  className="neu-btn inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-[#14509e]"
                 >
-                  {reflectionSaved ? <Check className="h-4 w-4" /> : 'Save'}
+                  {reflectionSaved ? (
+                    <>
+                      <Check className="h-3.5 w-3.5 text-[#059669]" />
+                      <span>Saved</span>
+                    </>
+                  ) : (
+                    <span>Save Note</span>
+                  )}
                 </button>
               </div>
             </div>
@@ -385,6 +521,7 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
         quote={todayQuote}
         dateKey={todayKey}
         isGolden={isGolden}
+        isDiamond={isDiamond}
         lang={profile.languagePref === 'both' ? 'both' : activeCardLang}
       />
     </div>

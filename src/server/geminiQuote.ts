@@ -1,8 +1,12 @@
-import type { Quote } from '../types';
+import type { Quote, QuoteCategory, QuoteTier } from '../types';
 
 export interface GenerateQuoteInput {
   dateKey: string;
+  tier?: QuoteTier;
   isGolden: boolean;
+  isDiamond?: boolean;
+  categories?: QuoteCategory[];
+  vibeNote?: string;
   recentQuotes?: string[];
 }
 
@@ -52,19 +56,41 @@ Example 4 (Everyday perseverance / Quiet dedication at work):
   "textTl": "Walang pumapalakpak sa maagang byahe at pagod sa likod ng ngiti mo, pero tanda ng langit ang bawat tapat na pawis na inalay mo para sa bukas."
 }`;
 
-const DAILY_THEMES = [
-  'saddest-healing: honor silent heartbreak, missed people, or hidden tears, then gently anchor the heart in quiet courage to face today',
-  'work-devotion: speak directly to someone waking up tired for work, honoring their sacrifice, honesty, and the quiet dignity of providing and building a future',
-  'tender-resilience: speak to someone questioning why they keep trying when progress feels invisible, reminding them how deeply every small faithful day matters',
-  'heart-touched-hope: capture the bittersweet beauty of outgrowing pain while still keeping a soft, loving heart ready for a new morning',
-] as const;
+const CATEGORY_DIRECTIONS: Record<QuoteCategory, string> = {
+  motivation:
+    'motivation & quiet growth: give courageous fuel to someone taking brave, steady morning steps toward their goals even before results are visible',
+  love:
+    'in love & devotion: capture deep affection, choosing someone tenderly through ordinary weekdays, and quiet faithfulness that feels like home',
+  healing:
+    'healing & comfort: wrap bruised hearts in warmth, reminding them that surviving hard seasons and resting mid-chapter is real progress',
+  work:
+    'work devotion & quiet hustle: speak directly to someone waking up tired for work, honoring their sacrifice, honesty, and the quiet dignity of providing and building a future',
+  heartbreak:
+    'heartbreak & letting go: honor silent aching and mornings that still reach for what ended, then gently guide the heart toward peaceful release',
+  peace:
+    'peace & gratitude: invite stillness before the noise of the world, celebrating quiet mornings, deep breaths, and small blessings',
+  poignant:
+    'deep, sad & poignant: hold space for silent grief, missed people, or hidden morning tears without rushing to fix them—only offering steady, tender company',
+};
 
-function pickThemeForDate(dateKey: string): string {
+const ALL_CATEGORIES: QuoteCategory[] = [
+  'motivation',
+  'love',
+  'healing',
+  'work',
+  'heartbreak',
+  'peace',
+  'poignant',
+];
+
+function pickCategoryForDate(dateKey: string, categories?: QuoteCategory[]): QuoteCategory {
+  const valid = (categories || []).filter((c): c is QuoteCategory => c in CATEGORY_DIRECTIONS);
+  const pool = valid.length > 0 ? valid : ALL_CATEGORIES;
   let hash = 0;
   for (let i = 0; i < dateKey.length; i++) {
     hash = (hash * 31 + dateKey.charCodeAt(i)) >>> 0;
   }
-  return DAILY_THEMES[hash % DAILY_THEMES.length];
+  return pool[hash % pool.length];
 }
 
 export async function generateDailyQuoteWithGemini(
@@ -79,15 +105,31 @@ export async function generateDailyQuoteWithGemini(
           .join('\n- ')}`
       : '';
 
-  const themeDirection = pickThemeForDate(input.dateKey);
-  const goldenTone = input.isGolden
-    ? 'Today is a rare Golden Morning Note: make it breathtakingly tender, tear-jerkingly honest yet luminous—the kind of line someone screenshots and saves for years.'
-    : 'Make it deeply moving, intimate, and grounded—capable of touching a weary heart before work begins.';
+  const pickedCategory = pickCategoryForDate(input.dateKey, input.categories);
+  const themeDirection = CATEGORY_DIRECTIONS[pickedCategory];
+  const resolvedTier: QuoteTier =
+    input.tier ?? (input.isDiamond ? 'diamond' : input.isGolden ? 'golden' : 'daily');
+
+  const tierTone =
+    resolvedTier === 'diamond'
+      ? 'Today is a rare Monthly Diamond Morning Note (1st of the month): make it luminous, crystalline, soul-piercing, and unforgettable—the kind of timeless line someone keeps in their heart all month long.'
+      : resolvedTier === 'golden'
+      ? 'Today is a Weekly Golden Morning Note (Sunday): make it breathtakingly tender, tear-jerkingly honest yet luminous—the kind of line someone screenshots and saves for years.'
+      : 'Make it deeply moving, intimate, and grounded—capable of touching a weary heart before the day begins.';
+
+  const cleanVibe =
+    typeof input.vibeNote === 'string'
+      ? input.vibeNote.replace(/\s+/g, ' ').trim().slice(0, 140)
+      : '';
+  const vibeBlock = cleanVibe
+    ? `\nPersonal context the reader shared (weave empathy for this quietly into the quote without repeating their exact words verbatim): "${cleanVibe}"`
+    : '';
 
   const prompt = [
     `Write ONE original, unforgettable bilingual morning quote for ${input.dateKey}.`,
     `Today's emotional focus: ${themeDirection}.`,
-    goldenTone,
+    tierTone,
+    vibeBlock,
     'Return valid JSON with exactly two string fields: "textEn" and "textTl".',
     recentBlock,
   ]

@@ -7,6 +7,9 @@ import {
   FutureLetter,
   LanguagePref,
   Quote,
+  QuoteCategory,
+  QuoteTier,
+  SadnessLevel,
   UserProfile,
   WeatherPreviewMode,
   WeatherState,
@@ -19,6 +22,7 @@ import {
   normalizeTimeString,
   parseUnlockTime,
   pickQuoteForDate,
+  shouldUseAiForDate,
   toDateKey,
 } from './dateUtils';
 import { playSunriseChime } from './sound';
@@ -48,7 +52,7 @@ interface PersistedState {
   letters: FutureLetter[];
   pushSubscription: PushSubscriptionJSON | null;
   simulatedDayOffset: number;
-  forceGoldenDateKey: string | null;
+  forceTierOverride: { dateKey: string; tier: QuoteTier } | null;
 }
 
 function createGuestSeed(): string {
@@ -72,13 +76,15 @@ function getDefaultState(): PersistedState {
       aiQuotesEnabled: true,
       notificationsEnabled: false,
       firstSeenDate: today,
+      quoteCategories: [],
+      quoteVibeNote: '',
     },
     unlocks: {},
     aiQuotes: {},
     letters: [],
     pushSubscription: null,
     simulatedDayOffset: 0,
-    forceGoldenDateKey: null,
+    forceTierOverride: null,
   };
 }
 
@@ -86,7 +92,9 @@ function loadState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return getDefaultState();
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const parsed = JSON.parse(raw) as Partial<PersistedState> & {
+      forceGoldenDateKey?: string | null;
+    };
     const def = getDefaultState();
     const rawProfile = (parsed.profile || {}) as Partial<UserProfile> & {
       unlockHour?: number;
@@ -110,6 +118,12 @@ function loadState(): PersistedState {
         ? parsed.user
         : null;
 
+    const migratedOverride =
+      parsed.forceTierOverride ??
+      (parsed.forceGoldenDateKey
+        ? { dateKey: parsed.forceGoldenDateKey, tier: 'golden' as QuoteTier }
+        : null);
+
     return {
       ...def,
       ...parsed,
@@ -119,11 +133,17 @@ function loadState(): PersistedState {
         ...rawProfile,
         unlockTime: migratedUnlockTime,
         pendingUnlockTime: migratedPendingTime,
+        quoteCategories: Array.isArray(rawProfile.quoteCategories)
+          ? rawProfile.quoteCategories
+          : [],
+        quoteVibeNote:
+          typeof rawProfile.quoteVibeNote === 'string' ? rawProfile.quoteVibeNote : '',
       },
       unlocks: parsed.unlocks || {},
       aiQuotes: parsed.aiQuotes || {},
       letters: Array.isArray(parsed.letters) ? parsed.letters : [],
       pushSubscription: parsed.pushSubscription ?? null,
+      forceTierOverride: migratedOverride,
     };
   } catch {
     return getDefaultState();
@@ -138,7 +158,9 @@ interface HirayaContextValue {
   simulatedDayOffset: number;
   isMorningUnlocked: boolean;
   todayQuote: Quote;
+  todayTier: QuoteTier;
   todayIsGolden: boolean;
+  todayIsDiamond: boolean;
   todayUnlock: DailyUnlock | null;
   unlocks: Record<string, DailyUnlock>;
   letters: FutureLetter[];
@@ -151,6 +173,8 @@ interface HirayaContextValue {
   setUnlockTime: (timeStr: string) => void;
   setSoundEnabled: (enabled: boolean) => void;
   setAiQuotesEnabled: (enabled: boolean) => void;
+  setQuoteCategories: (categories: QuoteCategory[]) => void;
+  setQuoteVibeNote: (note: string) => void;
   aiStatus: AiStatus;
   isGeneratingAi: boolean;
   getQuoteById: (quoteId: string) => Quote | undefined;
@@ -164,7 +188,8 @@ interface HirayaContextValue {
   openTodayNote: () => void;
   toggleFavorite: (dateKey: string) => void;
   saveReflection: (dateKey: string, text: string) => void;
-  createFutureLetter: (title: string, body: string, unlockDate: string) => void;
+  saveSadnessLevel: (dateKey: string, level: SadnessLevel) => void;
+  createFutureLetter: (title: string, body: string, unlockDate: string, category?: string) => void;
   openFutureLetter: (letterId: string) => void;
   deleteOpenedLetter: (letterId: string) => void;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<{ error?: string }>;
@@ -174,6 +199,7 @@ interface HirayaContextValue {
   // Preview Lab actions
   simulateNextMorning: () => void;
   triggerGoldenToday: () => void;
+  triggerDiamondToday: () => void;
   deliverNextLetterNow: () => boolean;
   resetDemo: () => void;
   isSupabaseLive: boolean;
@@ -192,6 +218,8 @@ interface RemoteProfileRow {
   sound_enabled?: boolean;
   ai_quotes_enabled?: boolean;
   first_seen_date?: string;
+  quote_categories?: QuoteCategory[] | null;
+  quote_vibe_note?: string | null;
 }
 
 interface RemoteQuoteRow {
@@ -208,9 +236,11 @@ interface RemoteUnlockRow {
   unlock_date: string;
   quote_id: string;
   is_golden: boolean;
+  is_diamond?: boolean | null;
   opened_at: string;
   is_favorited: boolean;
   reflection: string | null;
+  sadness_level?: number | null;
   quotes: RemoteQuoteRow | RemoteQuoteRow[] | null;
 }
 
@@ -218,6 +248,7 @@ interface RemoteLetterRow {
   id: string;
   title: string | null;
   body: string;
+  category?: string | null;
   unlock_date: string;
   opened_at: string | null;
   created_at: string;
@@ -353,12 +384,12 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         sb
           .from('daily_unlocks')
           .select(
-            'id, unlock_date, quote_id, is_golden, opened_at, is_favorited, reflection, quotes(id, text_en, text_tl, author, source_type, is_golden_eligible)'
+            '*, quotes(id, text_en, text_tl, author, source_type, is_golden_eligible)'
           )
           .eq('user_id', userId),
         sb
           .from('future_letters')
-          .select('id, title, body, unlock_date, opened_at, created_at')
+          .select('*')
           .eq('user_id', userId),
       ]);
 
@@ -367,14 +398,22 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
       const remoteUnlocks: Record<string, DailyUnlock> = {};
       const remoteAiQuotes: Record<string, Quote> = {};
       for (const row of (unlocksRes.data || []) as RemoteUnlockRow[]) {
+        const parsedSadness =
+          typeof row.sadness_level === 'number' &&
+          row.sadness_level >= 1 &&
+          row.sadness_level <= 5
+            ? (row.sadness_level as SadnessLevel)
+            : undefined;
         remoteUnlocks[row.unlock_date] = {
           id: row.id,
           unlockDate: row.unlock_date,
           quoteId: row.quote_id,
           isGolden: row.is_golden,
+          isDiamond: Boolean(row.is_diamond),
           openedAt: row.opened_at,
           isFavorited: row.is_favorited,
           reflection: row.reflection || undefined,
+          sadnessLevel: parsedSadness,
         };
         const qRow = Array.isArray(row.quotes) ? row.quotes[0] : row.quotes;
         if (qRow && qRow.source_type === 'ai') {
@@ -421,6 +460,16 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
             },
             { onConflict: 'user_id,unlock_date' }
           );
+          if (u.isDiamond || u.sadnessLevel) {
+            await sb
+              .from('daily_unlocks')
+              .update({
+                ...(u.isDiamond ? { is_diamond: true } : {}),
+                ...(u.sadnessLevel ? { sadness_level: u.sadnessLevel } : {}),
+              })
+              .eq('user_id', userId)
+              .eq('unlock_date', u.unlockDate);
+          }
         }
       }
 
@@ -429,6 +478,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
           id: r.id,
           title: r.title || 'A quiet note for later',
           body: r.body,
+          category: r.category || undefined,
           unlockDate: r.unlock_date,
           createdAt: r.created_at,
           openedAt: r.opened_at,
@@ -481,6 +531,13 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
               pendingUnlockEffectiveDate: pRow.pending_unlock_effective_date ?? null,
               soundEnabled: pRow.sound_enabled ?? prev.profile.soundEnabled,
               aiQuotesEnabled: pRow.ai_quotes_enabled ?? prev.profile.aiQuotesEnabled,
+              quoteCategories: Array.isArray(pRow.quote_categories)
+                ? pRow.quote_categories
+                : prev.profile.quoteCategories,
+              quoteVibeNote:
+                typeof pRow.quote_vibe_note === 'string'
+                  ? pRow.quote_vibe_note
+                  : prev.profile.quoteVibeNote,
               firstSeenDate:
                 pRow.first_seen_date && pRow.first_seen_date < prev.profile.firstSeenDate
                   ? pRow.first_seen_date
@@ -619,12 +676,36 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     state.simulatedDayOffset > 0 || isPastUnlockTime(now, state.profile.unlockTime);
 
   const userSeed = state.user?.id || state.guestSeed;
-  const forceGolden = state.forceGoldenDateKey === todayKey;
+  const forceTier =
+    state.forceTierOverride?.dateKey === todayKey ? state.forceTierOverride.tier : null;
 
-  const { quote: curatedQuote, isGolden: todayIsGolden } = useMemo(
-    () => pickQuoteForDate(userSeed, todayKey, forceGolden),
-    [userSeed, todayKey, forceGolden]
+  const {
+    quote: curatedQuote,
+    tier: todayTier,
+    isGolden: todayIsGolden,
+    isDiamond: todayIsDiamond,
+  } = useMemo(
+    () =>
+      pickQuoteForDate(userSeed, todayKey, {
+        forceTier,
+        categories: state.profile.quoteCategories,
+        vibeNote: state.profile.quoteVibeNote,
+      }),
+    [
+      userSeed,
+      todayKey,
+      forceTier,
+      state.profile.quoteCategories,
+      state.profile.quoteVibeNote,
+    ]
   );
+
+  const todayUsesAi =
+    state.profile.aiQuotesEnabled &&
+    shouldUseAiForDate(userSeed, todayKey, {
+      tier: todayTier,
+      vibeNote: state.profile.quoteVibeNote,
+    });
 
   const getQuoteById = useCallback(
     (quoteId: string): Quote | undefined => {
@@ -635,22 +716,23 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const todayUnlock = state.unlocks[todayKey] || null;
+  const aiPrefsSignature = `${todayKey}:${todayTier}:${state.profile.quoteCategories.join(',')}:${state.profile.quoteVibeNote}`;
 
-  // Craft at most one AI quote per day when Gemini is configured & enabled
+  // Craft at most one AI quote on AI-mix days when Gemini is configured & enabled
   useEffect(() => {
     if (
-      !state.profile.aiQuotesEnabled ||
+      !todayUsesAi ||
       !isMorningUnlocked ||
       !aiStatus.checked ||
       !aiStatus.configured ||
       state.aiQuotes[todayKey] ||
       state.unlocks[todayKey] ||
-      attemptedAiDatesRef.current.has(todayKey)
+      attemptedAiDatesRef.current.has(aiPrefsSignature)
     ) {
       return;
     }
 
-    attemptedAiDatesRef.current.add(todayKey);
+    attemptedAiDatesRef.current.add(aiPrefsSignature);
     let cancelled = false;
     setIsGeneratingAi(true);
 
@@ -662,7 +744,11 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
 
     requestDailyAiQuote({
       dateKey: todayKey,
+      tier: todayTier,
       isGolden: todayIsGolden,
+      isDiamond: todayIsDiamond,
+      categories: state.profile.quoteCategories,
+      vibeNote: state.profile.quoteVibeNote,
       recentQuotes,
     })
       .then((aiQuote) => {
@@ -687,14 +773,19 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [
-    state.profile.aiQuotesEnabled,
+    todayUsesAi,
+    state.profile.quoteCategories,
+    state.profile.quoteVibeNote,
     isMorningUnlocked,
     aiStatus.checked,
     aiStatus.configured,
     state.aiQuotes,
     state.unlocks,
     todayKey,
+    todayTier,
     todayIsGolden,
+    todayIsDiamond,
+    aiPrefsSignature,
     getQuoteById,
   ]);
 
@@ -702,11 +793,11 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     if (todayUnlock) {
       return getQuoteById(todayUnlock.quoteId) || curatedQuote;
     }
-    if (state.profile.aiQuotesEnabled && state.aiQuotes[todayKey]) {
+    if (todayUsesAi && state.aiQuotes[todayKey]) {
       return state.aiQuotes[todayKey];
     }
     return curatedQuote;
-  }, [todayUnlock, getQuoteById, curatedQuote, state.profile.aiQuotesEnabled, state.aiQuotes, todayKey]);
+  }, [todayUnlock, getQuoteById, curatedQuote, todayUsesAi, state.aiQuotes, todayKey]);
 
   const activeCardLang: 'en' | 'tl' = useMemo(() => {
     if (state.profile.languagePref === 'en') return 'en';
@@ -845,6 +936,57 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state.user]);
 
+  const setQuoteCategories = useCallback(
+    (categories: QuoteCategory[]) => {
+      setState((prev) => {
+        const nextAi = { ...prev.aiQuotes };
+        if (!prev.unlocks[todayKey]) {
+          delete nextAi[todayKey];
+        }
+        return {
+          ...prev,
+          profile: { ...prev.profile, quoteCategories: categories },
+          aiQuotes: nextAi,
+        };
+      });
+      const uid = stateRef.current.user?.id;
+      if (supabase && uid) {
+        supabase
+          .from('profiles')
+          .update({ quote_categories: categories })
+          .eq('id', uid)
+          .then(() => {});
+      }
+    },
+    [todayKey]
+  );
+
+  const setQuoteVibeNote = useCallback(
+    (note: string) => {
+      const clean = note.replace(/\r?\n/g, ' ').trim().slice(0, 140);
+      setState((prev) => {
+        const nextAi = { ...prev.aiQuotes };
+        if (!prev.unlocks[todayKey]) {
+          delete nextAi[todayKey];
+        }
+        return {
+          ...prev,
+          profile: { ...prev.profile, quoteVibeNote: clean },
+          aiQuotes: nextAi,
+        };
+      });
+      const uid = stateRef.current.user?.id;
+      if (supabase && uid) {
+        supabase
+          .from('profiles')
+          .update({ quote_vibe_note: clean })
+          .eq('id', uid)
+          .then(() => {});
+      }
+    },
+    [todayKey]
+  );
+
   const requestNotifications = useCallback(async (): Promise<WebPushSubscribeStatus> => {
     if (isNativeApp()) {
       const nativeRes = await scheduleNativeMorningReminder(stateRef.current.profile.unlockTime);
@@ -953,6 +1095,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         unlockDate: todayKey,
         quoteId: todayQuote.id,
         isGolden: todayIsGolden,
+        isDiamond: todayIsDiamond,
         openedAt: new Date().toISOString(),
         isFavorited: false,
       };
@@ -965,7 +1108,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
       };
     });
 
-    playSunriseChime(state.profile.soundEnabled, todayIsGolden);
+    playSunriseChime(state.profile.soundEnabled, todayIsGolden || todayIsDiamond);
 
     if (supabase && state.user) {
       const sb = supabase;
@@ -991,10 +1134,24 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
           },
           { onConflict: 'user_id,unlock_date' }
         );
+        if (todayIsDiamond) {
+          await sb
+            .from('daily_unlocks')
+            .update({ is_diamond: true })
+            .eq('user_id', uid)
+            .eq('unlock_date', todayKey);
+        }
       };
       syncUnlock().catch(() => {});
     }
-  }, [todayKey, todayQuote, todayIsGolden, state.profile.soundEnabled, state.user]);
+  }, [
+    todayKey,
+    todayQuote,
+    todayIsGolden,
+    todayIsDiamond,
+    state.profile.soundEnabled,
+    state.user,
+  ]);
 
   const toggleFavorite = useCallback(
     (dateKey: string) => {
@@ -1023,14 +1180,14 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
   );
 
   const saveReflection = useCallback((dateKey: string, text: string) => {
-    const trimmed = text.trim();
+    const normalized = text.replace(/\r\n/g, '\n').trim();
     setState((prev) => {
       const existing = prev.unlocks[dateKey];
       if (!existing) return prev;
       if (supabase && prev.user) {
         supabase
           .from('daily_unlocks')
-          .update({ reflection: trimmed })
+          .update({ reflection: normalized })
           .eq('user_id', prev.user.id)
           .eq('unlock_date', dateKey)
           .then(() => {});
@@ -1039,18 +1196,43 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         unlocks: {
           ...prev.unlocks,
-          [dateKey]: { ...existing, reflection: trimmed },
+          [dateKey]: { ...existing, reflection: normalized },
+        },
+      };
+    });
+  }, []);
+
+  const saveSadnessLevel = useCallback((dateKey: string, level: SadnessLevel) => {
+    setState((prev) => {
+      const existing = prev.unlocks[dateKey];
+      if (!existing) return prev;
+      if (supabase && prev.user) {
+        supabase
+          .from('daily_unlocks')
+          .update({ sadness_level: level })
+          .eq('user_id', prev.user.id)
+          .eq('unlock_date', dateKey)
+          .then(() => {});
+      }
+      return {
+        ...prev,
+        unlocks: {
+          ...prev.unlocks,
+          [dateKey]: { ...existing, sadnessLevel: level },
         },
       };
     });
   }, []);
 
   const createFutureLetter = useCallback(
-    (title: string, body: string, unlockDate: string) => {
+    (title: string, body: string, unlockDate: string, category?: string) => {
+      const cleanCategory =
+        (category || '').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Personal';
       const letter: FutureLetter = {
         id: createGuestSeed(),
         title: title.trim() || 'A quiet note for later',
         body: body.trim(),
+        category: cleanCategory,
         unlockDate,
         createdAt: new Date().toISOString(),
         openedAt: null,
@@ -1060,16 +1242,23 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         letters: [letter, ...prev.letters],
       }));
       if (supabase && state.user) {
-        supabase
-          .from('future_letters')
+        const sb = supabase;
+        const uid = state.user.id;
+        sb.from('future_letters')
           .insert({
             id: letter.id,
-            user_id: state.user.id,
+            user_id: uid,
             title: letter.title,
             body: letter.body,
             unlock_date: letter.unlockDate,
           })
-          .then(() => {});
+          .then(() => {
+            sb.from('future_letters')
+              .update({ category: cleanCategory })
+              .eq('id', letter.id)
+              .eq('user_id', uid)
+              .then(() => {});
+          });
       }
     },
     [state.user]
@@ -1247,7 +1436,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       simulatedDayOffset: prev.simulatedDayOffset + 1,
-      forceGoldenDateKey: null,
+      forceTierOverride: null,
     }));
   }, []);
 
@@ -1255,10 +1444,28 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => {
       const nextUnlocks = { ...prev.unlocks };
       delete nextUnlocks[todayKey];
+      const nextAi = { ...prev.aiQuotes };
+      delete nextAi[todayKey];
       return {
         ...prev,
         unlocks: nextUnlocks,
-        forceGoldenDateKey: todayKey,
+        aiQuotes: nextAi,
+        forceTierOverride: { dateKey: todayKey, tier: 'golden' },
+      };
+    });
+  }, [todayKey]);
+
+  const triggerDiamondToday = useCallback(() => {
+    setState((prev) => {
+      const nextUnlocks = { ...prev.unlocks };
+      delete nextUnlocks[todayKey];
+      const nextAi = { ...prev.aiQuotes };
+      delete nextAi[todayKey];
+      return {
+        ...prev,
+        unlocks: nextUnlocks,
+        aiQuotes: nextAi,
+        forceTierOverride: { dateKey: todayKey, tier: 'diamond' },
       };
     });
   }, [todayKey]);
@@ -1320,7 +1527,9 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     simulatedDayOffset: state.simulatedDayOffset,
     isMorningUnlocked,
     todayQuote,
+    todayTier,
     todayIsGolden,
+    todayIsDiamond,
     todayUnlock,
     unlocks: state.unlocks,
     letters: state.letters,
@@ -1333,6 +1542,8 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     setUnlockTime,
     setSoundEnabled,
     setAiQuotesEnabled,
+    setQuoteCategories,
+    setQuoteVibeNote,
     aiStatus,
     isGeneratingAi,
     getQuoteById,
@@ -1346,6 +1557,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     openTodayNote,
     toggleFavorite,
     saveReflection,
+    saveSadnessLevel,
     createFutureLetter,
     openFutureLetter,
     deleteOpenedLetter,
@@ -1355,6 +1567,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     signOut,
     simulateNextMorning,
     triggerGoldenToday,
+    triggerDiamondToday,
     deliverNextLetterNow,
     resetDemo,
     isSupabaseLive: isSupabaseConfigured,

@@ -27,6 +27,20 @@ interface SocialSharePluginInterface {
 
 const SocialShare = registerPlugin<SocialSharePluginInterface>('SocialShare');
 
+export interface HirayaWidgetPayload {
+  state: 'sealed' | 'waiting' | 'opened';
+  quote: string;
+  subtitle: string;
+  badge: string;
+  theme: 'day' | 'night' | 'gold' | 'diamond';
+}
+
+interface HirayaWidgetPluginInterface {
+  updateWidget(payload: HirayaWidgetPayload): Promise<void>;
+}
+
+const HirayaWidget = registerPlugin<HirayaWidgetPluginInterface>('HirayaWidget');
+
 export function isNativeApp(): boolean {
   return Capacitor.isNativePlatform();
 }
@@ -191,5 +205,14 @@ export async function closeExternalBrowser(): Promise<void> {
     await Browser.close();
   } catch {
     // Custom tab may already be closed
+  }
+}
+
+export async function syncAndroidWidget(payload: HirayaWidgetPayload): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await HirayaWidget.updateWidget(payload);
+  } catch {
+    // Ignore when running outside native widget host
   }
 }

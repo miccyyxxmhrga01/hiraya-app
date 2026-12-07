@@ -6,7 +6,8 @@ import { TabSkeleton } from './components/SkeletonView';
 import { SplashScreen } from './components/SplashScreen';
 import { TodayView } from './components/TodayView';
 import { WeatherSkyBackdrop, resolveEffectiveWeather } from './components/WeatherSkyBackdrop';
-import { isAndroidWebBrowser, syncStatusBarForSky } from './lib/nativeBridge';
+import { formatReadableDate, formatTimeLabel } from './lib/dateUtils';
+import { isAndroidWebBrowser, syncAndroidWidget, syncStatusBarForSky } from './lib/nativeBridge';
 import { HirayaProvider, useHiraya } from './lib/store';
 import { AppTab } from './types';
 
@@ -35,7 +36,20 @@ function resolveRoute(pathname: string): { tab: AppTab | null; isNotFound: boole
 }
 
 function HirayaShell() {
-  const { readyLetters, authError, weather, weatherOverride } = useHiraya();
+  const {
+    readyLetters,
+    authError,
+    weather,
+    weatherOverride,
+    todayUnlock,
+    isMorningUnlocked,
+    todayQuote,
+    todayIsGolden,
+    todayIsDiamond,
+    activeCardLang,
+    profile,
+    todayKey,
+  } = useHiraya();
   const [pathname, setPathname] = useState<string>(() =>
     typeof window !== 'undefined' ? window.location.pathname : '/'
   );
@@ -104,12 +118,85 @@ function HirayaShell() {
   ];
 
   const isTodayActive = !isNotFound && tab === 'today';
-  const isTodayNight =
-    isTodayActive && resolveEffectiveWeather(weather, weatherOverride).isNight;
+  const effectiveWeather = resolveEffectiveWeather(weather, weatherOverride);
+  const isTodayNight = isTodayActive && effectiveWeather.isNight;
 
   useEffect(() => {
     syncStatusBarForSky(isTodayNight);
   }, [isTodayNight]);
+
+  useEffect(() => {
+    const isOpened = Boolean(todayUnlock);
+    const isDiamond = todayUnlock ? Boolean(todayUnlock.isDiamond) : todayIsDiamond;
+    const isGolden = !isDiamond && (todayUnlock ? todayUnlock.isGolden : todayIsGolden);
+    const theme: 'day' | 'night' | 'gold' | 'diamond' = effectiveWeather.isNight
+      ? 'night'
+      : isDiamond
+      ? 'diamond'
+      : isGolden
+      ? 'gold'
+      : 'day';
+
+    if (!isMorningUnlocked) {
+      syncAndroidWidget({
+        state: 'waiting',
+        quote: 'Still resting until sunrise.',
+        subtitle: `Opens at ${formatTimeLabel(profile.unlockTime)}`,
+        badge: 'Waiting',
+        theme: effectiveWeather.isNight ? 'night' : 'day',
+      });
+      return;
+    }
+
+    if (!isOpened) {
+      syncAndroidWidget({
+        state: 'sealed',
+        quote: "Today's morning note is sealed and waiting for you.",
+        subtitle:
+          profile.languagePref === 'tl'
+            ? 'Pindutin para buksan ang liham'
+            : 'Tap to break the wax seal',
+        badge: isDiamond
+          ? '◆ Diamond Note'
+          : isGolden
+          ? '✦ Golden Note'
+          : 'Sealed Note',
+        theme: effectiveWeather.isNight
+          ? 'night'
+          : isDiamond
+          ? 'diamond'
+          : isGolden
+          ? 'gold'
+          : 'day',
+      });
+      return;
+    }
+
+    const quoteText = activeCardLang === 'tl' ? todayQuote.textTl : todayQuote.textEn;
+    syncAndroidWidget({
+      state: 'opened',
+      quote: `“${quoteText}”`,
+      subtitle: formatReadableDate(todayKey),
+      badge: isDiamond
+        ? '◆ Diamond Note'
+        : isGolden
+        ? '✦ Golden Note'
+        : effectiveWeather.effectiveLabel,
+      theme,
+    });
+  }, [
+    todayUnlock,
+    isMorningUnlocked,
+    todayQuote,
+    todayIsGolden,
+    todayIsDiamond,
+    activeCardLang,
+    profile.unlockTime,
+    profile.languagePref,
+    todayKey,
+    effectiveWeather.isNight,
+    effectiveWeather.effectiveLabel,
+  ]);
 
   return (
     <div

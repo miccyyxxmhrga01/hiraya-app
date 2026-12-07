@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sun, Sparkles, Mail } from 'lucide-react';
+import { Mail, Sparkles, Sun } from 'lucide-react';
 import { playHoldTick } from '../lib/sound';
+import { DiamondIcon } from './DiamondIcon';
 
 interface SealCardProps {
-  variant?: 'daily' | 'golden' | 'letter';
+  variant?: 'daily' | 'golden' | 'diamond' | 'letter';
   soundEnabled: boolean;
   isNight?: boolean;
   onUnlock: () => void;
@@ -66,10 +67,28 @@ export function SealCard({
   };
 
   const isGolden = variant === 'golden';
+  const isDiamond = variant === 'diamond';
   const isLetter = variant === 'letter';
 
   // Stationery palette per variant (matched harmoniously with Morning Sky Blue)
-  const theme = isGolden
+  const theme = isDiamond
+    ? {
+        back: '#dceeff',
+        leftFlap: '#f8fcff',
+        rightFlap: '#e0f2fe',
+        bottomFlapTop: '#ffffff',
+        bottomFlapBot: '#ede9fe',
+        topFlapTop: '#ffffff',
+        topFlapBot: '#e0f2fe',
+        edgeStroke: 'rgba(14, 165, 233, 0.34)',
+        stampBg: 'linear-gradient(135deg, rgba(224,242,254,0.9), rgba(237,233,254,0.85))',
+        stampInk: '#0369a1',
+        sealOuter: '#0284c7',
+        sealInner: '#7dd3fc',
+        sealRim: '#4338ca',
+        aura: '0 28px 64px -14px rgba(14, 165, 233, 0.36), 0 0 28px -8px rgba(139, 92, 246, 0.25)',
+      }
+    : isGolden
     ? {
         back: '#f8e6b8',
         leftFlap: '#fff7de',
@@ -126,10 +145,16 @@ export function SealCard({
 
   return (
     <div className="flex flex-col items-center justify-center gap-5 select-none">
+      {isDiamond && (
+        <div className="diamond-badge-pill inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#0c4a6e]">
+          <DiamondIcon className="h-4 w-4" />
+          <span>Monthly Diamond Note</span>
+        </div>
+      )}
       {isGolden && (
         <div className="glass-panel-gold inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#8a5508]">
           <Sparkles className="h-3.5 w-3.5 text-[#c77d0a]" />
-          <span>Rare Golden Note</span>
+          <span>Weekly Golden Note</span>
         </div>
       )}
 
@@ -229,6 +254,22 @@ export function SealCard({
               strokeWidth="1.2"
               fill="none"
             />
+            {isDiamond && (
+              <>
+                <line x1="28" y1="18" x2="108" y2="90" stroke="rgba(186,230,253,0.55)" strokeWidth="1" />
+                <line x1="268" y1="18" x2="188" y2="90" stroke="rgba(196,181,253,0.55)" strokeWidth="1" />
+                <path
+                  d="M28 18L30 23L35 25L30 27L28 32L26 27L21 25L26 23Z"
+                  fill="#ffffff"
+                  fillOpacity="0.92"
+                />
+                <path
+                  d="M268 158L269.5 162L273.5 163.5L269.5 165L268 169L266.5 165L262.5 163.5L266.5 162Z"
+                  fill="#ffffff"
+                  fillOpacity="0.9"
+                />
+              </>
+            )}
           </svg>
 
           {/* Micro-stationery watermark */}
@@ -332,7 +373,9 @@ export function SealCard({
             </svg>
 
             <span className="relative z-10 text-white drop-shadow-sm">
-              {isGolden ? (
+              {isDiamond ? (
+                <DiamondIcon variant="light" className="h-6 w-6 drop-shadow-[0_1px_4px_rgba(255,255,255,0.65)]" />
+              ) : isGolden ? (
                 <Sparkles className="h-5 w-5" />
               ) : isLetter ? (
                 <Mail className="h-5 w-5" />
@@ -362,7 +405,7 @@ export function SealCard({
               cy="43"
               r="38"
               fill="none"
-              stroke={isGolden ? '#d97706' : isLetter ? '#e0526f' : '#1a68c4'}
+              stroke={isDiamond ? '#0284c7' : isGolden ? '#d97706' : isLetter ? '#e0526f' : '#1a68c4'}
               strokeWidth="3.5"
               strokeLinecap="round"
               className="seal-ring-progress"

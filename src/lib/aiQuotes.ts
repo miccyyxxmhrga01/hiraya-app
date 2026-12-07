@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core';
-import { Quote } from '../types';
+import { Quote, QuoteCategory, QuoteTier } from '../types';
 
 const PRODUCTION_API_BASE = 'https://hiraya-app-xi.vercel.app';
 
@@ -40,7 +40,11 @@ export async function checkAiStatus(): Promise<AiStatus> {
 
 export async function requestDailyAiQuote(params: {
   dateKey: string;
+  tier?: QuoteTier;
   isGolden: boolean;
+  isDiamond?: boolean;
+  categories?: QuoteCategory[];
+  vibeNote?: string;
   recentQuotes: string[];
 }): Promise<Quote | null> {
   try {

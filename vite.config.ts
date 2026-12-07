@@ -46,14 +46,24 @@ function hirayaAiDevMiddleware(apiKey: string, model: string): Plugin {
           const rawBody = Buffer.concat(chunks).toString('utf8');
           const body = rawBody ? (JSON.parse(rawBody) as {
             dateKey?: string;
+            tier?: 'daily' | 'golden' | 'diamond';
             isGolden?: boolean;
+            isDiamond?: boolean;
+            categories?: Array<
+              'motivation' | 'love' | 'healing' | 'work' | 'heartbreak' | 'peace' | 'poignant'
+            >;
+            vibeNote?: string;
             recentQuotes?: string[];
           }) : {};
 
           const dateKey = body.dateKey || new Date().toISOString().slice(0, 10);
           const quote = await generateDailyQuoteWithGemini(apiKey, model, {
             dateKey,
+            tier: body.tier,
             isGolden: Boolean(body.isGolden),
+            isDiamond: Boolean(body.isDiamond),
+            categories: Array.isArray(body.categories) ? body.categories : [],
+            vibeNote: typeof body.vibeNote === 'string' ? body.vibeNote : undefined,
             recentQuotes: Array.isArray(body.recentQuotes) ? body.recentQuotes : [],
           });
 

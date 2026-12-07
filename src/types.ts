@@ -2,6 +2,19 @@ export type LanguagePref = 'en' | 'tl' | 'both';
 
 export type QuoteSourceType = 'proverb' | 'classic' | 'original' | 'ai';
 
+export type QuoteTier = 'daily' | 'golden' | 'diamond';
+
+export type QuoteCategory =
+  | 'motivation'
+  | 'love'
+  | 'healing'
+  | 'work'
+  | 'heartbreak'
+  | 'peace'
+  | 'poignant';
+
+export type SadnessLevel = 1 | 2 | 3 | 4 | 5;
+
 export type WeatherMood = 'clear' | 'cloudy' | 'rain' | 'storm' | 'snow';
 
 export type WeatherPreviewMode = WeatherMood | 'auto' | 'night';
@@ -22,6 +35,7 @@ export interface Quote {
   author: string;
   sourceType: QuoteSourceType;
   isGoldenEligible: boolean;
+  category?: QuoteCategory;
 }
 
 export interface DailyUnlock {
@@ -29,15 +43,18 @@ export interface DailyUnlock {
   unlockDate: string; // YYYY-MM-DD
   quoteId: string;
   isGolden: boolean;
+  isDiamond?: boolean;
   openedAt: string; // ISO timestamp
   isFavorited: boolean;
   reflection?: string;
+  sadnessLevel?: SadnessLevel;
 }
 
 export interface FutureLetter {
   id: string;
   title: string;
   body: string;
+  category?: string;
   unlockDate: string; // YYYY-MM-DD
   createdAt: string; // ISO timestamp
   openedAt: string | null;
@@ -59,6 +76,8 @@ export interface UserProfile {
   aiQuotesEnabled: boolean;
   notificationsEnabled: boolean;
   firstSeenDate: string; // YYYY-MM-DD
+  quoteCategories: QuoteCategory[];
+  quoteVibeNote: string;
 }
 
 export type AppTab = 'today' | 'letters' | 'keepsake' | 'settings';

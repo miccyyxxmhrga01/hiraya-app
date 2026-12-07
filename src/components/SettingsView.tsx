@@ -12,10 +12,12 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { formatLongDate, formatTimeLabel } from '../lib/dateUtils';
+import { QUOTE_CATEGORIES } from '../lib/moods';
 import { isNativeApp } from '../lib/nativeBridge';
 import { useHiraya } from '../lib/store';
 import { supabaseConfigIssue } from '../lib/supabase';
-import { LanguagePref, WeatherPreviewMode } from '../types';
+import { LanguagePref, QuoteCategory, WeatherPreviewMode } from '../types';
+import { DiamondIcon } from './DiamondIcon';
 
 interface SettingsViewProps {
   onOpenAuth: () => void;
@@ -36,6 +38,8 @@ export function SettingsView({
     setLanguagePref,
     setUnlockTime,
     setSoundEnabled,
+    setQuoteCategories,
+    setQuoteVibeNote,
     weatherOverride,
     setWeatherOverride,
     hasPushSubscription,
@@ -44,6 +48,7 @@ export function SettingsView({
     signOut,
     simulateNextMorning,
     triggerGoldenToday,
+    triggerDiamondToday,
     deliverNextLetterNow,
     resetDemo,
     sealedLetters,
@@ -54,10 +59,23 @@ export function SettingsView({
   const [showLab, setShowLab] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [timeDraft, setTimeDraft] = useState(profile.pendingUnlockTime ?? profile.unlockTime);
+  const [vibeDraft, setVibeDraft] = useState(profile.quoteVibeNote || '');
 
   useEffect(() => {
     setTimeDraft(profile.pendingUnlockTime ?? profile.unlockTime);
   }, [profile.pendingUnlockTime, profile.unlockTime]);
+
+  useEffect(() => {
+    setVibeDraft(profile.quoteVibeNote || '');
+  }, [profile.quoteVibeNote]);
+
+  const toggleCategory = (catId: QuoteCategory) => {
+    const exists = profile.quoteCategories.includes(catId);
+    const next = exists
+      ? profile.quoteCategories.filter((c) => c !== catId)
+      : [...profile.quoteCategories, catId];
+    setQuoteCategories(next);
+  };
 
   const flash = (msg: string) => {
     setStatusMessage(msg);
@@ -187,6 +205,95 @@ export function SettingsView({
                 {label}
               </button>
             ))}
+          </div>
+        </section>
+
+        {/* Quote Preferences (Category Chips + Optional Personal Context) */}
+        <section className="glass-panel rounded-3xl p-4">
+          <p className="text-sm font-semibold text-[#0f2744]">Quote Preferences</p>
+          <p className="mt-0.5 text-xs text-[#476582]">
+            Choose the themes you want in your morning notes. Pick one, several, or Mix All.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setQuoteCategories([])}
+              className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-all ${
+                profile.quoteCategories.length === 0
+                  ? 'neu-btn-active text-[#14509e]'
+                  : 'neu-btn text-[#476582]'
+              }`}
+            >
+              Mix All
+            </button>
+
+            {QUOTE_CATEGORIES.map((cat) => {
+              const active = profile.quoteCategories.includes(cat.id);
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => toggleCategory(cat.id)}
+                  title={cat.shortDesc}
+                  className={`rounded-full px-3.5 py-2 text-xs font-semibold transition-all ${
+                    active
+                      ? 'neu-btn-active text-[#14509e]'
+                      : 'neu-btn text-[#476582]'
+                  }`}
+                >
+                  <span>{cat.label}</span>
+                  <span className="ml-1 opacity-70 font-medium">· {cat.labelTl}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-3.5 border-t border-white/70 pt-3">
+            <label
+              htmlFor="quote-vibe-note"
+              className="block text-xs font-semibold text-[#294c70]"
+            >
+              What are you going through? (Optional)
+            </label>
+            <p className="mt-0.5 text-[11px] text-[#5a7a99]">
+              Guides both AI-crafted and curated morning notes.
+            </p>
+            <div className="mt-2 flex items-center gap-2">
+              <input
+                id="quote-vibe-note"
+                type="text"
+                maxLength={140}
+                value={vibeDraft}
+                onChange={(e) => setVibeDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    setQuoteVibeNote(vibeDraft);
+                    flash(
+                      vibeDraft.trim()
+                        ? 'Quote preference saved for upcoming notes.'
+                        : 'Personal vibe note cleared.'
+                    );
+                  }
+                }}
+                placeholder="e.g. tired at work, healing from heartbreak…"
+                className="glass-input min-w-0 flex-1 rounded-xl px-3.5 py-2 text-sm text-[#0f2744] placeholder:text-[#6584a3] focus:border-[#2b7de0]/50 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setQuoteVibeNote(vibeDraft);
+                  flash(
+                    vibeDraft.trim()
+                      ? 'Quote preference saved for upcoming notes.'
+                      : 'Personal vibe note cleared.'
+                  );
+                }}
+                className="neu-btn shrink-0 rounded-xl px-4 py-2.5 text-xs font-semibold text-[#14509e]"
+              >
+                Save
+              </button>
+            </div>
           </div>
         </section>
 
@@ -434,7 +541,19 @@ export function SettingsView({
                 className="neu-btn flex items-center gap-2 rounded-xl border-[#f59e0b]/40 px-4 py-2.5 text-left font-semibold text-[#8a5508]"
               >
                 <Sparkles className="h-3.5 w-3.5 text-[#d97706]" />
-                <span>Preview today as a Golden Note</span>
+                <span>Preview today as a Golden Note (Weekly)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  triggerDiamondToday();
+                  onGoToToday();
+                }}
+                className="neu-btn flex items-center gap-2 rounded-xl border-[#7dd3fc]/70 px-4 py-2.5 text-left font-semibold text-[#0c4a6e]"
+              >
+                <DiamondIcon className="h-4 w-4 shrink-0" />
+                <span>Preview today as a Diamond Note (Monthly)</span>
               </button>
 
               <button
@@ -499,7 +618,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.1.2 · Glass Nav + Story Share
+          Hiraya v1.2.0 · Quote Preferences + Diamond Notes
         </p>
       </div>
     </div>

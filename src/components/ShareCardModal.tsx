@@ -20,6 +20,7 @@ interface ShareCardModalProps {
   quote: Quote;
   dateKey: string;
   isGolden: boolean;
+  isDiamond?: boolean;
   lang: LanguagePref;
 }
 
@@ -120,18 +121,29 @@ function drawWaxSealMedallion(
   cx: number,
   cy: number,
   radius: number,
-  isGolden: boolean
+  tier: 'daily' | 'golden' | 'diamond'
 ) {
   ctx.save();
   ctx.translate(cx, cy);
 
+  const isDiamond = tier === 'diamond';
+  const isGolden = tier === 'golden';
+
   // Outer scalloped wax edge
-  ctx.shadowColor = isGolden ? 'rgba(180, 110, 12, 0.32)' : 'rgba(15, 55, 105, 0.25)';
+  ctx.shadowColor = isDiamond
+    ? 'rgba(14, 165, 233, 0.36)'
+    : isGolden
+    ? 'rgba(180, 110, 12, 0.32)'
+    : 'rgba(15, 55, 105, 0.25)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 7;
 
   const waxGrad = ctx.createRadialGradient(-radius * 0.28, -radius * 0.3, 4, 0, 0, radius);
-  if (isGolden) {
+  if (isDiamond) {
+    waxGrad.addColorStop(0, '#bae6fd');
+    waxGrad.addColorStop(0.55, '#0ea5e9');
+    waxGrad.addColorStop(1, '#4338ca');
+  } else if (isGolden) {
     waxGrad.addColorStop(0, '#fde047');
     waxGrad.addColorStop(0.6, '#d97706');
     waxGrad.addColorStop(1, '#92400e');
@@ -155,28 +167,128 @@ function drawWaxSealMedallion(
   ctx.closePath();
   ctx.fill();
 
-  // Inner embossed ring & sunburst
+  // Inner embossed ring & crest
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = 'rgba(255, 247, 237, 0.45)';
+  ctx.strokeStyle = 'rgba(255, 247, 237, 0.5)';
   ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(0, 0, radius * 0.72, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = '#fff7ed';
-  ctx.beginPath();
-  ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2);
-  ctx.fill();
+  if (isDiamond) {
+    const s = radius * 0.46;
+    const crownY = -s * 0.56;
+    const girdleY = -s * 0.08;
+    const tipY = s * 0.88;
 
-  ctx.strokeStyle = '#fff7ed';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
+    // Upper crown left & right bevels
+    ctx.fillStyle = 'rgba(224, 242, 254, 0.92)';
     ctx.beginPath();
-    ctx.moveTo(Math.cos(a) * radius * 0.34, Math.sin(a) * radius * 0.34);
-    ctx.lineTo(Math.cos(a) * radius * 0.5, Math.sin(a) * radius * 0.5);
+    ctx.moveTo(-s * 0.54, crownY);
+    ctx.lineTo(-s * 0.28, girdleY);
+    ctx.lineTo(-s * 0.95, girdleY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(237, 233, 254, 0.92)';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.54, crownY);
+    ctx.lineTo(s * 0.95, girdleY);
+    ctx.lineTo(s * 0.28, girdleY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Bright crown table facet
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.54, crownY);
+    ctx.lineTo(s * 0.54, crownY);
+    ctx.lineTo(s * 0.28, girdleY);
+    ctx.lineTo(-s * 0.28, girdleY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Left, right & center pavilion facets
+    ctx.fillStyle = 'rgba(125, 211, 252, 0.85)';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.95, girdleY);
+    ctx.lineTo(-s * 0.28, girdleY);
+    ctx.lineTo(0, tipY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(196, 181, 253, 0.86)';
+    ctx.beginPath();
+    ctx.moveTo(s * 0.95, girdleY);
+    ctx.lineTo(s * 0.28, girdleY);
+    ctx.lineTo(0, tipY);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(240, 249, 255, 0.95)';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.28, girdleY);
+    ctx.lineTo(s * 0.28, girdleY);
+    ctx.lineTo(0, tipY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Crisp white specular facet lines
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
+    ctx.lineWidth = 1.8;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.54, crownY);
+    ctx.lineTo(s * 0.54, crownY);
+    ctx.lineTo(s * 0.95, girdleY);
+    ctx.lineTo(0, tipY);
+    ctx.lineTo(-s * 0.95, girdleY);
+    ctx.closePath();
     ctx.stroke();
+
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.95, girdleY);
+    ctx.lineTo(s * 0.95, girdleY);
+    ctx.moveTo(-s * 0.54, crownY);
+    ctx.lineTo(-s * 0.28, girdleY);
+    ctx.lineTo(0, tipY);
+    ctx.lineTo(s * 0.28, girdleY);
+    ctx.lineTo(s * 0.54, crownY);
+    ctx.stroke();
+
+    // 4-point star glint
+    const gx = s * 0.72;
+    const gy = crownY - s * 0.1;
+    const gr = s * 0.22;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(gx, gy - gr);
+    ctx.lineTo(gx + gr * 0.28, gy - gr * 0.28);
+    ctx.lineTo(gx + gr, gy);
+    ctx.lineTo(gx + gr * 0.28, gy + gr * 0.28);
+    ctx.lineTo(gx, gy + gr);
+    ctx.lineTo(gx - gr * 0.28, gy + gr * 0.28);
+    ctx.lineTo(gx - gr, gy);
+    ctx.lineTo(gx - gr * 0.28, gy - gr * 0.28);
+    ctx.closePath();
+    ctx.fill();
+  } else {
+    ctx.fillStyle = '#fff7ed';
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#fff7ed';
+    ctx.lineWidth = 3;
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * radius * 0.34, Math.sin(a) * radius * 0.34);
+      ctx.lineTo(Math.cos(a) * radius * 0.5, Math.sin(a) * radius * 0.5);
+      ctx.stroke();
+    }
   }
 
   ctx.restore();
@@ -255,6 +367,7 @@ export function ShareCardModal({
   quote,
   dateKey,
   isGolden,
+  isDiamond = false,
   lang,
 }: ShareCardModalProps) {
   const { weather, weatherOverride } = useHiraya();
@@ -313,10 +426,20 @@ export function ShareCardModal({
       canvas.width = w;
       canvas.height = h;
 
-      // 1. Real-time Sky Gradient matching live weather & day/night state
+      const tier: 'daily' | 'golden' | 'diamond' = isDiamond
+        ? 'diamond'
+        : isGolden
+        ? 'golden'
+        : 'daily';
+
+      // 1. Real-time Sky Gradient matching live weather, rarity tier & day/night state
       const sky = ctx.createLinearGradient(0, 0, 0, h);
       if (isNight) {
-        if (isGolden) {
+        if (isDiamond) {
+          sky.addColorStop(0, '#08142e');
+          sky.addColorStop(0.5, '#172c5c');
+          sky.addColorStop(1, '#2b3669');
+        } else if (isGolden) {
           sky.addColorStop(0, '#0a152e');
           sky.addColorStop(0.5, '#1b2f58');
           sky.addColorStop(1, '#3a3428');
@@ -334,6 +457,10 @@ export function ShareCardModal({
           sky.addColorStop(0.82, '#1f3a6b');
           sky.addColorStop(1, '#294a7d');
         }
+      } else if (isDiamond) {
+        sky.addColorStop(0, '#bae6fd');
+        sky.addColorStop(0.48, '#e0f2fe');
+        sky.addColorStop(1, '#ede9fe');
       } else if (isGolden) {
         sky.addColorStop(0, '#96cdfa');
         sky.addColorStop(0.45, '#fef3c7');
@@ -358,6 +485,22 @@ export function ShareCardModal({
       }
       ctx.fillStyle = sky;
       ctx.fillRect(0, 0, w, h);
+
+      if (isDiamond) {
+        // Soft diagonal prismatic crystal light beams
+        ctx.save();
+        ctx.translate(w * 0.5, h * 0.44);
+        ctx.rotate(-0.42);
+        const beamGrad = ctx.createLinearGradient(-420, 0, 420, 0);
+        beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        beamGrad.addColorStop(0.35, 'rgba(224, 242, 254, 0.26)');
+        beamGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.42)');
+        beamGrad.addColorStop(0.68, 'rgba(237, 233, 254, 0.24)');
+        beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(-520, -1400, 1040, 2800);
+        ctx.restore();
+      }
 
       // 2. Nighttime stars & glowing crescent moon OR daytime sun halo & rays
       if (isNight) {
@@ -480,7 +623,9 @@ export function ShareCardModal({
         [770, 310, 6],
       ];
       for (const [mx, my, mr] of motes) {
-        ctx.fillStyle = isNight
+        ctx.fillStyle = isDiamond
+          ? 'rgba(186, 230, 253, 0.85)'
+          : isNight
           ? 'rgba(224, 242, 254, 0.6)'
           : isGolden
           ? 'rgba(254, 240, 138, 0.78)'
@@ -490,6 +635,30 @@ export function ShareCardModal({
         ctx.fill();
       }
 
+      if (isDiamond) {
+        const prismStars = [
+          [165, 225, 20],
+          [915, 260, 24],
+          [140, 1490, 18],
+          [935, 1465, 22],
+          [780, 165, 14],
+        ];
+        for (const [sx, sy, sr] of prismStars) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.beginPath();
+          ctx.moveTo(sx, sy - sr);
+          ctx.lineTo(sx + sr * 0.24, sy - sr * 0.24);
+          ctx.lineTo(sx + sr, sy);
+          ctx.lineTo(sx + sr * 0.24, sy + sr * 0.24);
+          ctx.lineTo(sx, sy + sr);
+          ctx.lineTo(sx - sr * 0.24, sy + sr * 0.24);
+          ctx.lineTo(sx - sr, sy);
+          ctx.lineTo(sx - sr * 0.24, sy - sr * 0.24);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
       // 4. Frosted Glass Quote Card with subtle inner frame
       const cardX = 88;
       const cardY = 340;
@@ -497,7 +666,9 @@ export function ShareCardModal({
       const cardH = 1090;
 
       ctx.save();
-      ctx.shadowColor = isNight
+      ctx.shadowColor = isDiamond
+        ? 'rgba(14, 165, 233, 0.24)'
+        : isNight
         ? 'rgba(4, 10, 26, 0.52)'
         : isGolden
         ? 'rgba(180, 110, 12, 0.22)'
@@ -524,24 +695,30 @@ export function ShareCardModal({
       ctx.stroke();
 
       // Delicate inset hairline border
-      ctx.strokeStyle = isGolden ? 'rgba(217, 119, 6, 0.22)' : 'rgba(23, 88, 176, 0.14)';
+      ctx.strokeStyle = isDiamond
+        ? 'rgba(2, 132, 199, 0.28)'
+        : isGolden
+        ? 'rgba(217, 119, 6, 0.22)'
+        : 'rgba(23, 88, 176, 0.14)';
       ctx.lineWidth = 1.5;
       drawRoundedRect(ctx, cardX + 24, cardY + 24, cardW - 48, cardH - 48, 36);
       ctx.stroke();
 
       // 5. Wax Seal Medallion overlapping top of card
-      drawWaxSealMedallion(ctx, w / 2, cardY, 54, isGolden);
+      drawWaxSealMedallion(ctx, w / 2, cardY, 54, tier);
 
-      // 6. Date / Live Sky & Golden label
+      // 6. Date / Live Sky & Rarity label
       const skyTag =
         weather.tempC !== null && weatherOverride === 'auto'
           ? `${weather.tempC}° ${effectiveLabel}`
           : effectiveLabel;
       ctx.textAlign = 'center';
-      ctx.fillStyle = isGolden ? '#92580a' : '#1758b0';
+      ctx.fillStyle = isDiamond ? '#0369a1' : isGolden ? '#92580a' : '#1758b0';
       ctx.font = '600 25px "Plus Jakarta Sans", sans-serif';
       ctx.fillText(
-        isGolden
+        isDiamond
+          ? `◆ DIAMOND NOTE · ${formatLongDate(dateKey).toUpperCase()}`
+          : isGolden
           ? `✦ GOLDEN NOTE · ${formatLongDate(dateKey).toUpperCase()}`
           : `${formatLongDate(dateKey).toUpperCase()} · ${skyTag.toUpperCase()}`,
         w / 2,
@@ -549,7 +726,11 @@ export function ShareCardModal({
       );
 
       // Oversized delicate quote mark accent
-      ctx.fillStyle = isGolden ? 'rgba(217, 119, 6, 0.16)' : 'rgba(23, 88, 176, 0.12)';
+      ctx.fillStyle = isDiamond
+        ? 'rgba(2, 132, 199, 0.16)'
+        : isGolden
+        ? 'rgba(217, 119, 6, 0.16)'
+        : 'rgba(23, 88, 176, 0.12)';
       ctx.font = '600 170px Fraunces, Georgia, serif';
       ctx.fillText('“', w / 2, cardY + 260);
 
@@ -644,7 +825,7 @@ export function ShareCardModal({
     return () => {
       cancelled = true;
     };
-  }, [open, quote, dateKey, isGolden, cardLang, effectiveMood, isNight, effectiveLabel, weather.tempC, weatherOverride]);
+  }, [open, quote, dateKey, isGolden, isDiamond, cardLang, effectiveMood, isNight, effectiveLabel, weather.tempC, weatherOverride]);
 
   if (!open) return null;
 

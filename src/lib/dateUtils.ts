@@ -1,5 +1,5 @@
 import { QUOTES } from '../data/quotes';
-import { Quote } from '../types';
+import { Quote, QuoteCategory, QuoteTier } from '../types';
 
 export function toDateKey(date: Date): string {
   const y = date.getFullYear();
@@ -114,27 +114,255 @@ function hashString(input: string): number {
   return h >>> 0;
 }
 
-export function pickQuoteForDate(seed: string, dateKey: string, forceGolden = false): {
-  quote: Quote;
-  isGolden: boolean;
-} {
-  // Cycle deterministically through shuffled indices per user seed so repeats stay minimal
-  const dayNumber = Math.floor(parseDateKey(dateKey).getTime() / (1000 * 60 * 60 * 24));
-  const offset = hashString(seed) % QUOTES.length;
-  const step = 17; // coprime with 65 (gcd(17, 65) = 1) -> visits all 65 quotes before repeating
-  const index = ((dayNumber * step + offset) % QUOTES.length + QUOTES.length) % QUOTES.length;
-  const baseQuote = QUOTES[index];
+export function getScheduledTierForDate(dateKey: string): QuoteTier {
+  const d = parseDateKey(dateKey);
+  if (d.getDate() === 1) return 'diamond';
+  if (d.getDay() === 0) return 'golden';
+  return 'daily';
+}
 
-  const goldenRoll = hashString(`${seed}:${dateKey}:golden`) % 20 === 0;
-  const isGolden = forceGolden || (goldenRoll && baseQuote.isGoldenEligible);
+export function shouldUseAiForDate(
+  seed: string,
+  dateKey: string,
+  options?: { tier?: QuoteTier; vibeNote?: string }
+): boolean {
+  if (options?.tier === 'diamond') return true;
+  if (options?.vibeNote && options.vibeNote.trim().length > 0) return true;
+  return hashString(`${seed}:${dateKey}:ai-mix`) % 5 < 3; // 60% AI / 40% Curated
+}
 
-  if (forceGolden && !baseQuote.isGoldenEligible) {
-    const eligible = QUOTES.filter((q) => q.isGoldenEligible);
-    const picked = eligible[hashString(`${seed}:${dateKey}`) % eligible.length];
-    return { quote: picked, isGolden: true };
+const VIBE_KEYWORDS: Record<QuoteCategory, string[]> = {
+  motivation: [
+    'dream',
+    'goal',
+    'exam',
+    'study',
+    'school',
+    'board',
+    'grow',
+    'growth',
+    'brave',
+    'courage',
+    'step',
+    'future',
+    'start',
+    'pangarap',
+    'laban',
+    'aral',
+    'tapang',
+    'simula',
+    'subok',
+  ],
+  love: [
+    'love',
+    'crush',
+    'partner',
+    'relationship',
+    'boyfriend',
+    'girlfriend',
+    'husband',
+    'wife',
+    'miss',
+    'devotion',
+    'heart',
+    'mahal',
+    'pag-ibig',
+    'ibig',
+    'kilig',
+    'jowa',
+    'asawa',
+    'puso',
+  ],
+  healing: [
+    'heal',
+    'healing',
+    'rest',
+    'recover',
+    'scar',
+    'wound',
+    'gentle',
+    'comfort',
+    'hurt',
+    'pain',
+    'paghilom',
+    'hilom',
+    'pahinga',
+    'sugat',
+    'sakit',
+    'alaga',
+  ],
+  work: [
+    'work',
+    'job',
+    'shift',
+    'office',
+    'career',
+    'boss',
+    'burnout',
+    'overtime',
+    'tired',
+    'exhausted',
+    'commute',
+    'hustle',
+    'bills',
+    'family',
+    'trabaho',
+    'pagod',
+    'byahe',
+    'kita',
+    'kayod',
+  ],
+  heartbreak: [
+    'heartbreak',
+    'breakup',
+    'broken',
+    'ex',
+    'let go',
+    'letting go',
+    'leave',
+    'goodbye',
+    'moved on',
+    'move on',
+    'rejected',
+    'hiwalay',
+    'pagbitaw',
+    'bitaw',
+    'iniwan',
+    'sawi',
+    'paalam',
+  ],
+  peace: [
+    'peace',
+    'calm',
+    'quiet',
+    'anxious',
+    'anxiety',
+    'stress',
+    'worried',
+    'grateful',
+    'gratitude',
+    'thankful',
+    'breathe',
+    'overwhelmed',
+    'kapayapaan',
+    'payapa',
+    'kalma',
+    'tahimik',
+    'hinga',
+    'salamat',
+  ],
+  poignant: [
+    'sad',
+    'cry',
+    'crying',
+    'tears',
+    'grief',
+    'lonely',
+    'alone',
+    'heavy',
+    'hopeless',
+    'dark',
+    'depressed',
+    'down',
+    'malungkot',
+    'lungkot',
+    'iyak',
+    'luha',
+    'mabigat',
+    'mag-isa',
+    'dilim',
+  ],
+};
+
+function scoreQuoteForVibe(quote: Quote, vibeNote: string): number {
+  const clean = vibeNote.toLowerCase().replace(/[^a-z0-9\s-]/g, ' ');
+  const tokens = clean
+    .split(/\s+/)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 3);
+  if (tokens.length === 0) return 0;
+
+  let score = 0;
+
+  // Match inferred categories from keywords in English or Tagalog
+  if (quote.category) {
+    const catWords = VIBE_KEYWORDS[quote.category];
+    for (const kw of catWords) {
+      if (clean.includes(kw)) {
+        score += 3;
+      }
+    }
   }
 
-  return { quote: baseQuote, isGolden };
+  // Match direct word overlap inside the quote text
+  const quoteText = `${quote.textEn} ${quote.textTl}`.toLowerCase();
+  for (const tok of tokens) {
+    if (quoteText.includes(tok)) {
+      score += 2;
+    }
+  }
+
+  return score;
+}
+
+export function pickQuoteForDate(
+  seed: string,
+  dateKey: string,
+  options?: {
+    forceTier?: QuoteTier | null;
+    categories?: QuoteCategory[];
+    vibeNote?: string;
+  }
+): {
+  quote: Quote;
+  tier: QuoteTier;
+  isGolden: boolean;
+  isDiamond: boolean;
+} {
+  const tier: QuoteTier = options?.forceTier ?? getScheduledTierForDate(dateKey);
+  const isDiamond = tier === 'diamond';
+  const isGolden = tier === 'golden';
+
+  const selectedCategories = options?.categories?.filter(Boolean) || [];
+  const categoryFiltered =
+    selectedCategories.length > 0
+      ? QUOTES.filter((q) => q.category && selectedCategories.includes(q.category))
+      : QUOTES;
+  const basePool = categoryFiltered.length > 0 ? categoryFiltered : QUOTES;
+
+  const eligiblePool =
+    tier !== 'daily' ? basePool.filter((q) => q.isGoldenEligible) : basePool;
+  let pool = eligiblePool.length > 0 ? eligiblePool : basePool;
+
+  const cleanVibe = options?.vibeNote?.trim() || '';
+  if (cleanVibe) {
+    const scored = pool.map((q) => ({ q, score: scoreQuoteForVibe(q, cleanVibe) }));
+    const maxScore = Math.max(...scored.map((s) => s.score));
+    if (maxScore > 0) {
+      const topMatches = scored
+        .filter((s) => s.score >= Math.max(1, maxScore - 1))
+        .map((s) => s.q);
+      if (topMatches.length > 0) {
+        pool = topMatches;
+      }
+    }
+  }
+
+  const dayNumber = Math.floor(parseDateKey(dateKey).getTime() / (1000 * 60 * 60 * 24));
+  const offset = hashString(seed) % pool.length;
+  const step = pool.length > 17 ? 17 : 7;
+  const idxRaw =
+    pool === QUOTES && !cleanVibe
+      ? dayNumber * step + offset
+      : hashString(`${seed}:${dateKey}:${cleanVibe}`) + dayNumber;
+  const index = ((idxRaw % pool.length) + pool.length) % pool.length;
+
+  return {
+    quote: pool[index],
+    tier,
+    isGolden,
+    isDiamond,
+  };
 }
 
 export function getMonthGrid(year: number, monthIndex: number): (string | null)[] {

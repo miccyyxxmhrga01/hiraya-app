@@ -2,18 +2,49 @@ import { useMemo, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
+  Cloud,
+  CloudRain,
+  CloudSun,
   Heart,
+  HeartCrack,
   Mail,
   Share2,
   Sparkles,
+  Sun,
   Wand2,
   X,
 } from 'lucide-react';
 import { formatLongDate, getMonthGrid } from '../lib/dateUtils';
+import { getSadnessMeta, SADNESS_SCALE, SadnessIconName } from '../lib/moods';
 import { useHiraya } from '../lib/store';
 import { DailyUnlock } from '../types';
+import { DiamondIcon } from './DiamondIcon';
 import { ShareCardModal } from './ShareCardModal';
 import { CardListSkeleton } from './SkeletonView';
+
+function SadnessGlyph({
+  iconName,
+  className,
+  color,
+}: {
+  iconName: SadnessIconName;
+  className: string;
+  color?: string;
+}) {
+  const style = color ? { color } : undefined;
+  switch (iconName) {
+    case 'sun':
+      return <Sun className={className} style={style} />;
+    case 'cloud-sun':
+      return <CloudSun className={className} style={style} />;
+    case 'cloud':
+      return <Cloud className={className} style={style} />;
+    case 'cloud-rain':
+      return <CloudRain className={className} style={style} />;
+    case 'heart-crack':
+      return <HeartCrack className={className} style={style} />;
+  }
+}
 
 export function KeepsakeView() {
   const { unlocks, profile, syncStatus, todayKey, toggleFavorite, getQuoteById } = useHiraya();
@@ -63,7 +94,8 @@ export function KeepsakeView() {
   };
 
   const totalOpened = Object.keys(unlocks).length;
-  const totalGolden = Object.values(unlocks).filter((u) => u.isGolden).length;
+  const totalGolden = Object.values(unlocks).filter((u) => u.isGolden && !u.isDiamond).length;
+  const totalDiamond = Object.values(unlocks).filter((u) => Boolean(u.isDiamond)).length;
 
   return (
     <div className="min-h-full px-5 pb-8 pt-safe">
@@ -71,6 +103,7 @@ export function KeepsakeView() {
         <p className="text-xs font-semibold tracking-wider text-[#1758b0] uppercase">
           {totalOpened} {totalOpened === 1 ? 'Note' : 'Notes'} Collected
           {totalGolden > 0 ? ` · ${totalGolden} Golden` : ''}
+          {totalDiamond > 0 ? ` · ${totalDiamond} Diamond` : ''}
         </p>
         <h1 className="font-serif-quote text-2xl font-semibold text-[#0f2744]">
           Keepsake
@@ -152,22 +185,37 @@ export function KeepsakeView() {
               {openedList.map((unlock) => {
                 const quote = getQuoteById(unlock.quoteId);
                 if (!quote) return null;
+                const isDiamond = Boolean(unlock.isDiamond);
+                const isGolden = !isDiamond && unlock.isGolden;
+                const moodMeta = getSadnessMeta(unlock.sadnessLevel);
                 return (
                   <article
                     key={unlock.unlockDate}
                     className={`rounded-2xl p-4 ${
-                      unlock.isGolden ? 'glass-panel-gold' : 'glass-panel'
+                      isDiamond
+                        ? 'glass-panel-diamond'
+                        : isGolden
+                        ? 'glass-panel-gold'
+                        : 'glass-panel'
                     }`}
                   >
-                    <div className="mb-2 flex items-center justify-between text-xs text-[#476582]">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        {unlock.isGolden && (
-                          <Sparkles className="h-3.5 w-3.5 text-[#d97706]" />
-                        )}
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs text-[#476582]">
+                      <span className="flex flex-wrap items-center gap-1.5 font-medium">
+                        {isDiamond && <DiamondIcon className="h-4 w-4" />}
+                        {isGolden && <Sparkles className="h-3.5 w-3.5 text-[#d97706]" />}
                         {quote.sourceType === 'ai' && (
                           <Wand2 className="h-3.5 w-3.5 text-[#1a68c4]" aria-label="AI crafted" />
                         )}
                         <span>{formatLongDate(unlock.unlockDate)}</span>
+                        {moodMeta && (
+                          <span
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            style={{ backgroundColor: moodMeta.softBg, color: moodMeta.color }}
+                          >
+                            <SadnessGlyph iconName={moodMeta.iconName} className="h-3 w-3" color={moodMeta.color} />
+                            <span>{profile.languagePref === 'tl' ? moodMeta.labelTl : moodMeta.label}</span>
+                          </span>
+                        )}
                       </span>
                       <div className="flex items-center gap-2">
                         <button
@@ -203,9 +251,10 @@ export function KeepsakeView() {
                     )}
 
                     {unlock.reflection && (
-                      <p className="glass-input mt-2.5 rounded-xl px-3 py-2 text-xs text-[#1d3f63]">
-                        Note: {unlock.reflection}
-                      </p>
+                      <div className="glass-input mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#1d3f63]">
+                        <span className="font-semibold text-[#1758b0]">Note:</span>
+                        <p className="mt-0.5 whitespace-pre-wrap break-words">{unlock.reflection}</p>
+                      </div>
                     )}
                   </article>
                 );
@@ -248,6 +297,9 @@ export function KeepsakeView() {
               if (!cellKey) return <div key={`empty-${idx}`} className="h-11" />;
               const dayNum = Number(cellKey.split('-')[2]);
               const unlock = unlocks[cellKey];
+              const isDiamond = Boolean(unlock?.isDiamond);
+              const isGolden = !isDiamond && Boolean(unlock?.isGolden);
+              const moodMeta = getSadnessMeta(unlock?.sadnessLevel);
               const isToday = cellKey === todayKey;
               const isMissed =
                 !unlock &&
@@ -260,12 +312,27 @@ export function KeepsakeView() {
                   key={cellKey}
                   type="button"
                   disabled={!unlock && !isMissed}
+                  aria-label={
+                    moodMeta
+                      ? `${cellKey} · ${moodMeta.label}`
+                      : cellKey
+                  }
                   onClick={() => {
                     if (unlock) setSelectedDay({ type: 'opened', unlock });
                     else if (isMissed) setSelectedDay({ type: 'missed', dateKey: cellKey });
                   }}
-                  className={`flex h-11 flex-col items-center justify-center rounded-xl text-xs ${
-                    unlock?.isGolden
+                  style={
+                    isDiamond
+                      ? {
+                          background: 'linear-gradient(135deg, #e0f2fe 0%, #ede9fe 100%)',
+                          borderColor: 'rgba(56, 189, 248, 0.78)',
+                        }
+                      : undefined
+                  }
+                  className={`relative flex h-11 flex-col items-center justify-center rounded-xl text-xs ${
+                    isDiamond
+                      ? 'neu-btn border text-[#0c4a6e]'
+                      : isGolden
                       ? 'neu-btn border-[#f59e0b]/60 bg-[#fef3c7] text-[#92580a]'
                       : unlock
                       ? 'neu-btn border-[#60a5fa]/45 text-[#0f2744]'
@@ -276,31 +343,63 @@ export function KeepsakeView() {
                       : 'border border-transparent text-[#6f8ead]/65'
                   }`}
                 >
-                  <span className="font-semibold tabular-nums">{dayNum}</span>
-                  {unlock?.isGolden ? (
-                    <Sparkles className="mt-0.5 h-2.5 w-2.5 text-[#d97706]" />
+                  {(isDiamond || isGolden) && moodMeta && (
+                    <span
+                      className={`absolute top-1 right-1 h-1.5 w-1.5 rounded-full ${
+                        isDiamond ? 'bg-[#0284c7]' : 'bg-[#d97706]'
+                      }`}
+                    />
+                  )}
+                  <span className="font-semibold tabular-nums leading-none">{dayNum}</span>
+                  {moodMeta ? (
+                    <SadnessGlyph
+                      iconName={moodMeta.iconName}
+                      className="mt-1 h-3.5 w-3.5"
+                      color={moodMeta.color}
+                    />
+                  ) : isDiamond ? (
+                    <DiamondIcon className="mt-1 h-3.5 w-3.5" />
+                  ) : isGolden ? (
+                    <Sparkles className="mt-1 h-3 w-3 text-[#d97706]" />
                   ) : unlock ? (
-                    <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-[#1a68c4]" />
+                    <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#1a68c4]" />
                   ) : isMissed ? (
-                    <Mail className="mt-0.5 h-2.5 w-2.5 opacity-60" />
+                    <Mail className="mt-1 h-2.5 w-2.5 opacity-60" />
                   ) : isFuture ? null : (
-                    <span className="mt-0.5 h-1 w-1 rounded-full bg-[#1a68c4]/45" />
+                    <span className="mt-1.5 h-1 w-1 rounded-full bg-[#1a68c4]/45" />
                   )}
                 </button>
               );
             })}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-4 border-t border-white/60 pt-3 text-xs font-medium text-[#476582]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2 w-2 rounded-full bg-[#1a68c4]" /> Opened
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Sparkles className="h-3 w-3 text-[#d97706]" /> Golden
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Mail className="h-3 w-3 opacity-70" /> Quietly closed
-            </span>
+          <div className="mt-4 space-y-2 border-t border-white/60 pt-3 text-[11px] font-medium text-[#476582]">
+            <div className="flex flex-wrap items-center justify-center gap-x-3.5 gap-y-1.5">
+              {SADNESS_SCALE.map((item) => (
+                <span key={item.level} className="inline-flex items-center gap-1">
+                  <SadnessGlyph
+                    iconName={item.iconName}
+                    className="h-3.5 w-3.5"
+                    color={item.color}
+                  />
+                  <span>{profile.languagePref === 'tl' ? item.labelTl : item.label}</span>
+                </span>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[#5a7a99]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[#1a68c4]" /> Opened
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Sparkles className="h-3 w-3 text-[#d97706]" /> Golden (Sun)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <DiamondIcon className="h-3.5 w-3.5" /> Diamond (1st)
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Mail className="h-3 w-3 opacity-70" /> Quietly closed
+              </span>
+            </div>
           </div>
         </div>
       )}
@@ -343,6 +442,31 @@ export function KeepsakeView() {
               </div>
             ) : (
               <div className="mt-3">
+                <div className="mb-2.5 flex flex-wrap items-center gap-2">
+                  {selectedDay.unlock.isDiamond && (
+                    <span className="diamond-badge-pill inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#0c4a6e]">
+                      <DiamondIcon className="h-3.5 w-3.5" /> Diamond Note
+                    </span>
+                  )}
+                  {!selectedDay.unlock.isDiamond && selectedDay.unlock.isGolden && (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-[#eab308]/45 bg-[#fef3c7] px-2.5 py-0.5 text-[11px] font-semibold text-[#92580a]">
+                      <Sparkles className="h-3 w-3 text-[#d97706]" /> Golden Note
+                    </span>
+                  )}
+                  {(() => {
+                    const m = getSadnessMeta(selectedDay.unlock.sadnessLevel);
+                    if (!m) return null;
+                    return (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                        style={{ backgroundColor: m.softBg, color: m.color }}
+                      >
+                        <SadnessGlyph iconName={m.iconName} className="h-3 w-3" color={m.color} />
+                        <span>{profile.languagePref === 'tl' ? m.labelTl : m.label}</span>
+                      </span>
+                    );
+                  })()}
+                </div>
                 <p className="selectable-text font-serif-quote text-xl leading-relaxed text-[#0f2744]">
                   “{displayQuoteText(selectedDay.unlock.quoteId)}”
                 </p>
@@ -353,9 +477,12 @@ export function KeepsakeView() {
                     </p>
                   )}
                 {selectedDay.unlock.reflection && (
-                  <p className="glass-input mt-3 rounded-xl px-3 py-2 text-xs text-[#1d3f63]">
-                    Note: {selectedDay.unlock.reflection}
-                  </p>
+                  <div className="glass-input mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#1d3f63]">
+                    <span className="font-semibold text-[#1758b0]">Note:</span>
+                    <p className="mt-0.5 whitespace-pre-wrap break-words">
+                      {selectedDay.unlock.reflection}
+                    </p>
+                  </div>
                 )}
                 <button
                   type="button"
@@ -381,7 +508,8 @@ export function KeepsakeView() {
           onClose={() => setShareTarget(null)}
           quote={getQuoteById(shareTarget.quoteId)!}
           dateKey={shareTarget.unlockDate}
-          isGolden={shareTarget.isGolden}
+          isGolden={Boolean(shareTarget.isGolden && !shareTarget.isDiamond)}
+          isDiamond={Boolean(shareTarget.isDiamond)}
           lang={profile.languagePref}
         />
       )}
