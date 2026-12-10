@@ -734,7 +734,7 @@ export function ShareCardModal({
       ctx.font = '600 170px Fraunces, Georgia, serif';
       ctx.fillText('“', w / 2, cardY + 260);
 
-      // 7. Quote typography (single or bilingual Both)
+      // 7. Quote typography (single or bilingual Both — intentionally excludes in-app explanations when shared as image/story)
       const primaryText = cardLang === 'tl' ? quote.textTl : quote.textEn;
       const secondaryText = cardLang === 'both' ? quote.textTl : null;
 

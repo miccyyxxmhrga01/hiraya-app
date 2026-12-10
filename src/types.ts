@@ -32,6 +32,8 @@ export interface Quote {
   id: string;
   textEn: string;
   textTl: string;
+  explanationEn?: string;
+  explanationTl?: string;
   author: string;
   sourceType: QuoteSourceType;
   isGoldenEligible: boolean;

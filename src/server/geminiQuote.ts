@@ -130,7 +130,8 @@ export async function generateDailyQuoteWithGemini(
     `Today's emotional focus: ${themeDirection}.`,
     tierTone,
     vibeBlock,
-    'Return valid JSON with exactly two string fields: "textEn" and "textTl".',
+    'Also include a short explanation ("explanationEn" and "explanationTl") in plain, simple everyday words (10 to 18 words each, one short sentence, easy for anyone to understand right away—no poetic or difficult words).',
+    'Return valid JSON with exactly four string fields: "textEn", "textTl", "explanationEn", and "explanationTl".',
     recentBlock,
   ]
     .filter(Boolean)
@@ -151,7 +152,7 @@ export async function generateDailyQuoteWithGemini(
       generationConfig: {
         responseMimeType: 'application/json',
         temperature: 0.92,
-        maxOutputTokens: 500,
+        maxOutputTokens: 650,
       },
     }),
   });
@@ -166,7 +167,12 @@ export async function generateDailyQuoteWithGemini(
     throw new Error('Gemini returned an empty response.');
   }
 
-  let parsed: { textEn?: unknown; textTl?: unknown };
+  let parsed: {
+    textEn?: unknown;
+    textTl?: unknown;
+    explanationEn?: unknown;
+    explanationTl?: unknown;
+  };
   try {
     const cleaned = rawText
       .trim()
@@ -174,7 +180,12 @@ export async function generateDailyQuoteWithGemini(
       .replace(/^```\s*/i, '')
       .replace(/```$/, '')
       .trim();
-    parsed = JSON.parse(cleaned) as { textEn?: unknown; textTl?: unknown };
+    parsed = JSON.parse(cleaned) as {
+      textEn?: unknown;
+      textTl?: unknown;
+      explanationEn?: unknown;
+      explanationTl?: unknown;
+    };
   } catch {
     throw new Error('Failed to parse Gemini JSON output.');
   }
@@ -183,6 +194,14 @@ export async function generateDailyQuoteWithGemini(
     typeof parsed.textEn === 'string' ? parsed.textEn.trim().replace(/^[“"]|[”"]$/g, '') : '';
   const textTl =
     typeof parsed.textTl === 'string' ? parsed.textTl.trim().replace(/^[“"]|[”"]$/g, '') : '';
+  const explanationEn =
+    typeof parsed.explanationEn === 'string'
+      ? parsed.explanationEn.trim().replace(/^[“"]|[”"]$/g, '')
+      : '';
+  const explanationTl =
+    typeof parsed.explanationTl === 'string'
+      ? parsed.explanationTl.trim().replace(/^[“"]|[”"]$/g, '')
+      : '';
 
   if (!textEn || !textTl) {
     throw new Error('Gemini output did not include both textEn and textTl.');
@@ -192,8 +211,11 @@ export async function generateDailyQuoteWithGemini(
     id: `ai-${input.dateKey}`,
     textEn,
     textTl,
+    ...(explanationEn ? { explanationEn } : {}),
+    ...(explanationTl ? { explanationTl } : {}),
     author: '',
     sourceType: 'ai',
     isGoldenEligible: true,
+    category: pickedCategory,
   };
 }

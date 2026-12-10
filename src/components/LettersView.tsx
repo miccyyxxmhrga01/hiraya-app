@@ -36,7 +36,7 @@ export function LettersView() {
     openedLetters,
     createFutureLetter,
     openFutureLetter,
-    deleteOpenedLetter,
+    deleteLetter,
   } = useHiraya();
 
   const [composing, setComposing] = useState(false);
@@ -52,6 +52,7 @@ export function LettersView() {
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [activeOpeningLetter, setActiveOpeningLetter] = useState<FutureLetter | null>(null);
   const [readingLetter, setReadingLetter] = useState<FutureLetter | null>(null);
+  const [confirmDeleteLetter, setConfirmDeleteLetter] = useState<FutureLetter | null>(null);
 
   const allLetters = useMemo(
     () => [...readyLetters, ...sealedLetters, ...openedLetters],
@@ -185,9 +186,19 @@ export function LettersView() {
             </p>
           </div>
         </div>
-        <span className="neu-well shrink-0 rounded-full px-3 py-1 text-xs font-medium text-[#35577a]">
-          Sealed
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="neu-well rounded-full px-3 py-1 text-xs font-medium text-[#35577a]">
+            Sealed
+          </span>
+          <button
+            type="button"
+            onClick={() => setConfirmDeleteLetter(letter)}
+            aria-label={`Delete ${letter.title}`}
+            className="neu-icon-btn rounded-full p-2 text-[#476582] hover:text-[#cf4a67]"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
       </div>
     );
   };
@@ -215,9 +226,9 @@ export function LettersView() {
       </button>
       <button
         type="button"
-        onClick={() => deleteOpenedLetter(letter.id)}
-        aria-label="Delete opened letter"
-        className="neu-icon-btn ml-2 rounded-full p-2.5 text-[#476582]"
+        onClick={() => setConfirmDeleteLetter(letter)}
+        aria-label={`Delete ${letter.title}`}
+        className="neu-icon-btn ml-2 rounded-full p-2.5 text-[#476582] hover:text-[#cf4a67]"
       >
         <Trash2 className="h-4 w-4" />
       </button>
@@ -448,13 +459,15 @@ export function LettersView() {
           </h2>
           <div className="space-y-2.5">
             {visibleReady.map((letter) => (
-              <button
+              <div
                 key={letter.id}
-                type="button"
-                onClick={() => setActiveOpeningLetter(letter)}
-                className="glass-panel-rose pressable flex w-full items-center justify-between rounded-2xl p-4 text-left"
+                className="glass-panel-rose flex w-full items-center justify-between gap-2 rounded-2xl p-4"
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setActiveOpeningLetter(letter)}
+                  className="pressable flex min-w-0 flex-1 items-center gap-3 text-left"
+                >
                   <span className="neu-icon-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#cf4a67]">
                     <MailOpen className="h-5 w-5" />
                   </span>
@@ -469,8 +482,16 @@ export function LettersView() {
                       Written {formatLongDate(letter.createdAt.slice(0, 10))} · Tap to break seal
                     </p>
                   </div>
-                </div>
-              </button>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteLetter(letter)}
+                  aria-label={`Delete ${letter.title}`}
+                  className="neu-icon-btn shrink-0 rounded-full p-2 text-[#9c344f] hover:text-[#cf4a67]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
             ))}
           </div>
         </section>
@@ -598,18 +619,75 @@ export function LettersView() {
                   {readingLetter.title}
                 </h3>
               </div>
-              <button
-                type="button"
-                onClick={() => setReadingLetter(null)}
-                aria-label="Close"
-                className="neu-icon-btn rounded-full p-2.5"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteLetter(readingLetter)}
+                  aria-label="Delete letter"
+                  className="neu-icon-btn rounded-full p-2.5 text-[#476582] hover:text-[#cf4a67]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReadingLetter(null)}
+                  aria-label="Close"
+                  className="neu-icon-btn rounded-full p-2.5"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="glass-input selectable-text mt-5 whitespace-pre-wrap rounded-2xl p-4 font-serif-quote text-base leading-relaxed text-[#0f2744]">
               {readingLetter.body}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Delete confirmation modal */}
+      {confirmDeleteLetter && (
+        <div
+          className="fixed inset-0 z-[60] flex items-end justify-center bg-[#0f2744]/35 backdrop-blur-md sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm delete letter"
+        >
+          <div className="glass-modal modal-enter pb-sheet-safe w-full max-w-sm rounded-t-3xl p-6 text-[#0f2744] sm:rounded-3xl">
+            <h3 className="font-serif-quote text-xl font-semibold text-[#0f2744]">
+              Delete this letter?
+            </h3>
+            <p className="mt-1.5 text-sm font-medium text-[#294c70] truncate">
+              “{confirmDeleteLetter.title}”
+            </p>
+            <p className="mt-2 text-xs leading-relaxed text-[#476582]">
+              {confirmDeleteLetter.openedAt === null
+                ? 'This sealed letter to your future self will be permanently deleted before it unlocks.'
+                : 'This opened letter will be permanently removed from your archive.'}
+            </p>
+
+            <div className="mt-5 grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setConfirmDeleteLetter(null)}
+                className="neu-btn rounded-xl py-2.5 text-sm font-semibold text-[#35577a]"
+              >
+                Keep
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const idToDelete = confirmDeleteLetter.id;
+                  deleteLetter(idToDelete);
+                  setConfirmDeleteLetter(null);
+                  if (readingLetter?.id === idToDelete) setReadingLetter(null);
+                  if (activeOpeningLetter?.id === idToDelete) setActiveOpeningLetter(null);
+                }}
+                className="neu-btn-rose rounded-xl py-2.5 text-sm font-semibold text-[#cf4a67]"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>

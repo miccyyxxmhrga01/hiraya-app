@@ -191,6 +191,7 @@ interface HirayaContextValue {
   saveSadnessLevel: (dateKey: string, level: SadnessLevel) => void;
   createFutureLetter: (title: string, body: string, unlockDate: string, category?: string) => void;
   openFutureLetter: (letterId: string) => void;
+  deleteLetter: (letterId: string) => void;
   deleteOpenedLetter: (letterId: string) => void;
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<{ error?: string }>;
   signInWithEmail: (email: string, password: string) => Promise<{ error?: string }>;
@@ -417,6 +418,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
         };
         const qRow = Array.isArray(row.quotes) ? row.quotes[0] : row.quotes;
         if (qRow && qRow.source_type === 'ai') {
+          const existingLocal = snapshot.aiQuotes[row.unlock_date];
           remoteAiQuotes[row.unlock_date] = {
             id: qRow.id,
             textEn: qRow.text_en,
@@ -424,6 +426,12 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
             author: qRow.author || '',
             sourceType: 'ai',
             isGoldenEligible: qRow.is_golden_eligible,
+            ...(existingLocal?.id === qRow.id
+              ? {
+                  explanationEn: existingLocal.explanationEn,
+                  explanationTl: existingLocal.explanationTl,
+                }
+              : {}),
           };
         }
       }
@@ -1286,22 +1294,30 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     [state.profile.soundEnabled, state.user]
   );
 
-  const deleteOpenedLetter = useCallback(
+  const deleteLetter = useCallback(
     (letterId: string) => {
       setState((prev) => ({
         ...prev,
-        letters: prev.letters.filter((l) => !(l.id === letterId && l.openedAt !== null)),
+        letters: prev.letters.filter((l) => l.id !== letterId),
       }));
-      if (supabase && state.user) {
+      const uid = stateRef.current.user?.id;
+      if (supabase && uid) {
         supabase
           .from('future_letters')
           .delete()
           .eq('id', letterId)
-          .eq('user_id', state.user.id)
+          .eq('user_id', uid)
           .then(() => {});
       }
     },
-    [state.user]
+    []
+  );
+
+  const deleteOpenedLetter = useCallback(
+    (letterId: string) => {
+      deleteLetter(letterId);
+    },
+    [deleteLetter]
   );
 
   const signUpWithEmail = useCallback(
@@ -1560,6 +1576,7 @@ export function HirayaProvider({ children }: { children: React.ReactNode }) {
     saveSadnessLevel,
     createFutureLetter,
     openFutureLetter,
+    deleteLetter,
     deleteOpenedLetter,
     signUpWithEmail,
     signInWithEmail,

@@ -1,4 +1,5 @@
 import { Quote, QuoteCategory } from '../types';
+import { QUOTE_EXPLANATIONS } from './quoteExplanations';
 
 const BASE_QUOTES: Quote[] = [
   // ~40% World & Filipino Proverbs (26)
@@ -800,10 +801,15 @@ const LEGACY_CATEGORY_MAP: Record<string, QuoteCategory> = {
   'q-065': 'peace',
 };
 
-export const QUOTES: Quote[] = BASE_QUOTES.map((q) => ({
-  ...q,
-  category: q.category ?? LEGACY_CATEGORY_MAP[q.id] ?? 'peace',
-}));
+export const QUOTES: Quote[] = BASE_QUOTES.map((q) => {
+  const explanation = QUOTE_EXPLANATIONS[q.id];
+  return {
+    ...q,
+    explanationEn: q.explanationEn ?? explanation?.en,
+    explanationTl: q.explanationTl ?? explanation?.tl,
+    category: q.category ?? LEGACY_CATEGORY_MAP[q.id] ?? 'peace',
+  };
+});
 
 export const QUOTES_BY_ID: Record<string, Quote> = Object.fromEntries(
   QUOTES.map((q) => [q.id, q])

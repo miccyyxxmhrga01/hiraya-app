@@ -14,6 +14,7 @@ import {
   Wand2,
   X,
 } from 'lucide-react';
+import { getQuoteExplanation } from '../data/quoteExplanations';
 import { formatLongDate, getMonthGrid } from '../lib/dateUtils';
 import { getSadnessMeta, SADNESS_SCALE, SadnessIconName } from '../lib/moods';
 import { useHiraya } from '../lib/store';
@@ -250,6 +251,13 @@ export function KeepsakeView() {
                       </p>
                     )}
 
+                    <p className="mt-2 rounded-xl border border-white/55 bg-white/40 px-3 py-2 text-xs leading-relaxed text-[#294c70]">
+                      <span className="font-semibold text-[#1758b0]">
+                        {profile.languagePref === 'tl' ? 'Sa simpleng salita: ' : 'In simple words: '}
+                      </span>
+                      {getQuoteExplanation(quote, profile.languagePref === 'tl' ? 'tl' : 'en')}
+                    </p>
+
                     {unlock.reflection && (
                       <div className="glass-input mt-2.5 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#1d3f63]">
                         <span className="font-semibold text-[#1758b0]">Note:</span>
@@ -476,6 +484,17 @@ export function KeepsakeView() {
                       “{getQuoteById(selectedDay.unlock.quoteId)!.textTl}”
                     </p>
                   )}
+                {getQuoteById(selectedDay.unlock.quoteId) && (
+                  <p className="mt-2.5 rounded-xl border border-white/55 bg-white/45 px-3 py-2 text-xs leading-relaxed text-[#294c70]">
+                    <span className="font-semibold text-[#1758b0]">
+                      {profile.languagePref === 'tl' ? 'Sa simpleng salita: ' : 'In simple words: '}
+                    </span>
+                    {getQuoteExplanation(
+                      getQuoteById(selectedDay.unlock.quoteId)!,
+                      profile.languagePref === 'tl' ? 'tl' : 'en'
+                    )}
+                  </p>
+                )}
                 {selectedDay.unlock.reflection && (
                   <div className="glass-input mt-3 rounded-xl px-3 py-2 text-xs leading-relaxed text-[#1d3f63]">
                     <span className="font-semibold text-[#1758b0]">Note:</span>

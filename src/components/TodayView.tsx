@@ -21,6 +21,7 @@ import {
   formatTimeLabel,
   getCountdownParts,
 } from '../lib/dateUtils';
+import { getQuoteExplanation } from '../data/quoteExplanations';
 import { SADNESS_SCALE, SadnessIconName } from '../lib/moods';
 import { useHiraya } from '../lib/store';
 import { DiamondIcon } from './DiamondIcon';
@@ -337,6 +338,19 @@ export function TodayView({ onOpenAuth, onGoToLetters }: TodayViewProps) {
                 ))}
                 ”
               </blockquote>
+
+              {/* Simple everyday explanation (shown in-app only, omitted when sharing) */}
+              <div
+                className="soft-enter mx-auto mt-3.5 max-w-[20rem] rounded-2xl border border-white/60 bg-white/38 px-3.5 py-2.5 text-center backdrop-blur-sm"
+                style={{ animationDelay: '260ms' }}
+              >
+                <p className="text-[10px] font-semibold tracking-wider text-[#29598a] uppercase">
+                  {activeCardLang === 'tl' ? 'Sa simpleng salita' : 'In simple words'}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-[#1d3f63]">
+                  {getQuoteExplanation(todayQuote, activeCardLang)}
+                </p>
+              </div>
 
               {/* Neumorphic Quick Actions */}
               <div
