@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Download,
   FlaskConical,
+  LayoutGrid,
   LogOut,
   Smartphone,
   Sparkles,
@@ -13,7 +14,7 @@ import {
 } from 'lucide-react';
 import { formatLongDate, formatTimeLabel } from '../lib/dateUtils';
 import { QUOTE_CATEGORIES } from '../lib/moods';
-import { isNativeApp } from '../lib/nativeBridge';
+import { isNativeApp, requestPinAndroidWidget } from '../lib/nativeBridge';
 import { useHiraya } from '../lib/store';
 import { supabaseConfigIssue } from '../lib/supabase';
 import { LanguagePref, QuoteCategory, WeatherPreviewMode } from '../types';
@@ -56,6 +57,8 @@ export function SettingsView({
 
   const [showIosGuide, setShowIosGuide] = useState(false);
   const [showAndroidGuide, setShowAndroidGuide] = useState(false);
+  const [showWidgetGuide, setShowWidgetGuide] = useState(true);
+  const [widgetNotice, setWidgetNotice] = useState<string | null>(null);
   const [showLab, setShowLab] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [timeDraft, setTimeDraft] = useState(profile.pendingUnlockTime ?? profile.unlockTime);
@@ -101,6 +104,26 @@ export function SettingsView({
   const handleTestPush = async () => {
     const ok = await sendTestPushNotification();
     flash(ok ? 'Test notification sent!' : 'Could not send test notification yet.');
+  };
+
+  const flashWidget = (msg: string) => {
+    setWidgetNotice(msg);
+    window.setTimeout(() => setWidgetNotice(null), 4200);
+  };
+
+  const handleAddAndroidWidget = async () => {
+    if (!isNativeApp()) {
+      setShowWidgetGuide(true);
+      flashWidget('Open the Hiraya Android app on your phone to pin the widget, or follow the steps below.');
+      return;
+    }
+    const res = await requestPinAndroidWidget();
+    if (res === 'requested') {
+      flashWidget('Widget prompt opened — tap Add to place Hiraya on your Home Screen.');
+    } else {
+      setShowWidgetGuide(true);
+      flashWidget('One-tap pin is not enabled on this launcher. Follow the 4 quick steps below.');
+    }
   };
 
   return (
@@ -398,6 +421,89 @@ export function SettingsView({
           </div>
         </section>
 
+        {/* Android Home Screen Widget + Step-by-step Tutorial */}
+        <section className="glass-panel rounded-3xl p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="neu-well flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1758b0]">
+                <LayoutGrid className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-[#0f2744]">
+                  Home Screen Widget (Android)
+                </p>
+                <p className="text-xs text-[#476582]">
+                  See your daily note right on your phone&apos;s home screen
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddAndroidWidget}
+              className="neu-btn-primary inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold"
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Add Widget</span>
+            </button>
+          </div>
+
+          {widgetNotice && (
+            <div className="soft-enter mt-2.5 rounded-xl border border-[#f59e0b]/45 bg-[#fef3c7]/80 px-3 py-2 text-xs font-medium text-[#7a4b06]">
+              {widgetNotice}
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setShowWidgetGuide((v) => !v)}
+            className="mt-3 flex w-full items-center justify-between border-t border-white/70 pt-2.5 text-left text-xs font-medium text-[#1758b0]"
+          >
+            <span>Step-by-step tutorial (4 steps)</span>
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${
+                showWidgetGuide ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {showWidgetGuide && (
+            <div className="soft-enter mt-2.5 space-y-2 rounded-2xl border border-white/60 bg-white/40 p-3 text-xs leading-relaxed text-[#294c70]">
+              <ol className="space-y-1.5">
+                <li>
+                  <span className="font-semibold text-[#14509e]">1.</span>{' '}
+                  {isNativeApp() ? (
+                    <>
+                      Tap <strong>Add Widget</strong> above and confirm{' '}
+                      <strong>Add</strong> if your phone asks — or follow steps 2–4 below.
+                    </>
+                  ) : (
+                    <>
+                      Install and open the <strong>Hiraya Android app</strong> below, then tap{' '}
+                      <strong>Add Widget</strong> in Settings (or follow steps 2–4 manually).
+                    </>
+                  )}
+                </li>
+                <li>
+                  <span className="font-semibold text-[#14509e]">2.</span> Go to your phone&apos;s{' '}
+                  <strong>Home Screen</strong> and <strong>press &amp; hold</strong> an empty space.
+                </li>
+                <li>
+                  <span className="font-semibold text-[#14509e]">3.</span> Tap{' '}
+                  <strong>Widgets</strong>, then scroll down or search for{' '}
+                  <strong>Hiraya</strong>.
+                </li>
+                <li>
+                  <span className="font-semibold text-[#14509e]">4.</span> Press &amp; hold the{' '}
+                  <strong>Hiraya Daily Note</strong> widget and drag it onto your Home Screen.
+                </li>
+              </ol>
+              <p className="border-t border-white/60 pt-1.5 text-[11px] text-[#5a7a99]">
+                Tip: On Xiaomi, Oppo, Vivo, or Samsung launchers where one-tap pin is turned off, adding from the Widgets menu (steps 2–4) always works.
+              </p>
+            </div>
+          )}
+        </section>
+
         {/* Download Android App (.apk) — shown on web browsers */}
         {!isNativeApp() && (
           <section className="glass-panel rounded-3xl p-4">
@@ -618,7 +724,7 @@ export function SettingsView({
         </section>
 
         <p className="pt-1 text-center text-[11px] font-medium text-[#5a7a99]">
-          Hiraya v1.2.0 · Quote Preferences + Diamond Notes
+          Hiraya v1.3.0 · Explanations + Letters Delete + Android Widget
         </p>
       </div>
     </div>

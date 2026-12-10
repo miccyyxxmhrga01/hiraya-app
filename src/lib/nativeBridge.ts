@@ -37,6 +37,7 @@ export interface HirayaWidgetPayload {
 
 interface HirayaWidgetPluginInterface {
   updateWidget(payload: HirayaWidgetPayload): Promise<void>;
+  requestPinWidget(): Promise<{ supported: boolean }>;
 }
 
 const HirayaWidget = registerPlugin<HirayaWidgetPluginInterface>('HirayaWidget');
@@ -214,5 +215,15 @@ export async function syncAndroidWidget(payload: HirayaWidgetPayload): Promise<v
     await HirayaWidget.updateWidget(payload);
   } catch {
     // Ignore when running outside native widget host
+  }
+}
+
+export async function requestPinAndroidWidget(): Promise<'requested' | 'unsupported'> {
+  if (!Capacitor.isNativePlatform()) return 'unsupported';
+  try {
+    const res = await HirayaWidget.requestPinWidget();
+    return res?.supported ? 'requested' : 'unsupported';
+  } catch {
+    return 'unsupported';
   }
 }

@@ -1,7 +1,11 @@
 package app.hiraya.daily;
 
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
@@ -31,5 +35,27 @@ public class HirayaWidgetPlugin extends Plugin {
 
         HirayaWidgetProvider.updateAllWidgets(getContext());
         call.resolve();
+    }
+
+    @PluginMethod
+    public void requestPinWidget(PluginCall call) {
+        JSObject result = new JSObject();
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            result.put("supported", false);
+            call.resolve(result);
+            return;
+        }
+
+        AppWidgetManager manager = AppWidgetManager.getInstance(getContext());
+        if (manager == null || !manager.isRequestPinAppWidgetSupported()) {
+            result.put("supported", false);
+            call.resolve(result);
+            return;
+        }
+
+        ComponentName provider = new ComponentName(getContext(), HirayaWidgetProvider.class);
+        boolean requested = manager.requestPinAppWidget(provider, null, null);
+        result.put("supported", requested);
+        call.resolve(result);
     }
 }
